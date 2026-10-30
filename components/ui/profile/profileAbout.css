@@ -1,0 +1,21 @@
+.profile-about-content { overflow-wrap: anywhere; }
+.profile-about-content h1 { font-size: 27px; line-height: 1.5; }
+.profile-about-content h2 { font-size: 23px; line-height: 1.5; }
+.profile-about-content h3 { font-size: 20px; line-height: 1.6; }
+.profile-about-content p, .profile-about-content li { line-height: 1.9; }
+.profile-about-content a { color: var(--color-text5); }
+.profile-about-content > div > :first-child { margin-top: 0; }
+.about-editor-label { display: grid; gap: 10px; font-size: 13px; color: var(--color-text2); }
+.about-editor { min-height: 320px; max-width: 100%; width: 100%; border: 1px solid var(--color-border1); border-radius: 4px; background: var(--color-bg-page2); color: var(--color-text1); font-family: var(--font-jetbrains-mono); font-size: 14px; line-height: 1.8; padding: 14px; resize: vertical; }
+.about-empty { color: var(--color-text3); }
+.about-read-actions { display: flex; justify-content: flex-end; margin-bottom: 14px; }
+.about-read-actions button { min-height: 32px; padding: 4px 0; font-size: 13px; color: var(--color-text3); cursor: pointer; }
+.about-read-actions button:hover { color: var(--color-text1); }
+.about-edit-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.about-edit-actions button { position: relative; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 88px; height: 40px; padding: 0 16px; border: 1px solid var(--color-border1); border-radius: 5px; font-size: 13px; font-weight: 500; cursor: pointer; }
+.about-cancel { color: var(--color-text2); background: transparent; }
+.about-cancel:hover { background: var(--color-background2); }
+.about-save { color: var(--color-bg-page2); background: var(--color-text1); }
+.about-save:hover { opacity: .85; }
+.about-edit-actions button:disabled { cursor: wait; opacity: .6; }
+@media (max-width: 600px) { .about-editor { font-size: 16px; } .about-edit-actions button { height: 44px; } }

@@ -8,6 +8,7 @@ import DefButton from "../buttons/defButton";
 import { useProfileMutate } from "./query";
 import { useUI } from "@/components/providers/uiProvider";
 
+/** 설정에서 소셜 주소를 읽고 공용 입력창으로 편집한다. 좁은 화면에서는 제목과 주소 영역을 세로로 배치한다. */
 export default function SocialForm({
   github,
   instagram,
@@ -40,8 +41,8 @@ export default function SocialForm({
 
   return (
     <div className="w-full h-auto">
-      <div className="w-full h-auto relative pb-6 flex border-b-[1px] border-border1">
-        <div className="max-w-[163px] w-full">
+      <div className="w-full h-auto relative pb-6 flex max-sm:flex-col max-sm:gap-4 border-b-[1px] border-border1">
+        <div className="max-w-[163px] w-full shrink-0">
           <h3 className="text-text1 text-xl font-bold w-full">소셜설정</h3>
         </div>
         {isEdit ? renderMap.edit : renderMap.read}
@@ -85,7 +86,7 @@ function EditSocialForm({
         });
         onConfirm();
       }}
-      className="flex gap-4 flex-col w-2/4"
+      className="flex gap-4 flex-col w-2/4 max-sm:w-full min-w-0"
     >
       <InputField
         size="md"
@@ -134,9 +135,9 @@ function ReadSocialForm({
   return (
     <div
       id="sub-setting-view"
-      className="flex relative w-full gap-2 justify-items-stretch"
+      className="flex relative flex-1 min-w-0 gap-2 justify-items-stretch"
     >
-      <div className="w-full flex flex-col gap-2">
+      <div className="flex-1 min-w-0 flex flex-col gap-2 [&_span]:min-w-0 [&_span]:break-all [&_svg]:shrink-0">
         <div
           className={`text-text3 ${
             github.length <= 0 && instagram.length <= 0 && notion.length <= 0
@@ -172,7 +173,7 @@ function ReadSocialForm({
         </div>
       </div>
 
-      <div className="w-[40px]">
+      <div className="w-[40px] shrink-0">
         <LabelButton
           color="cyan"
           className="underline h-full w-full"

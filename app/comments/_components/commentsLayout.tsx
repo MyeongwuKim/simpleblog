@@ -5,35 +5,38 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import DefButton from "@/components/ui/buttons/defButton";
-import InputField from "@/components/ui/input/inputField";
-import { TextAreaField } from "@/components/ui/input/textAreaField";
 import { useCallback, useState } from "react";
 import { useUI } from "@/components/providers/uiProvider";
 import { Comment } from "@prisma/client";
 import { useSession } from "next-auth/react";
 import dynamic from "next/dynamic";
+import InputField from "@/components/ui/input/inputField";
+import { TextAreaField } from "@/components/ui/input/textAreaField";
+import DefButton from "@/components/ui/buttons/defButton";
+import "./commentsLayout.css";
+import CommentsFormSkeleton from "./commentsFormSkeleton";
 
 const CommentsCaptcha = dynamic(() => import("./commentsCaptcha"), {
   ssr: false,
   loading: () => (
     <div
       aria-hidden="true"
-      className="h-[78px] w-[304px] max-[500px]:scale-90 origin-top-right rounded-md bg-background2 border border-border1"
+      className="h-[78px] w-[304px] max-w-full rounded-sm bg-background2"
     />
   ),
 });
 
+/** 세션 확인 중에는 스켈레톤을 표시하고, 확인 후 이름 입력 여부를 결정한다. 등록 성공 시 입력·인증을 초기화하고 목록을 갱신한다. */
 export default function CommentsLayout() {
   const queryClient = useQueryClient();
   const { openToast } = useUI();
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   const [name, setName] = useState<string>("");
   const [content, setContent] = useState<string>("");
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaKey, setCaptchaKey] = useState(0);
 
-  const { mutate } = useMutation<
+  const { mutate, isPending } = useMutation<
     QueryResponse<Comment>,
     Error,
     Omit<Comment, "id" | "createdAt"> & { token: unknown }
@@ -126,6 +129,8 @@ export default function CommentsLayout() {
     return true;
   };
 
+  if (status === "loading") return <CommentsFormSkeleton />;
+
   return (
     <form
       onSubmit={(e) => {
@@ -138,40 +143,36 @@ export default function CommentsLayout() {
 
         mutate({ content, name, isMe: !!session, token: captchaToken });
       }}
-      className="flex flex-col gap-4 mb-20"
+      className="guestbook-form"
     >
       {!session && (
-        <div className="flex flex-auto">
+        <label htmlFor="name">이름
           <InputField
+            size="sm"
+            className="guestbook-name"
             value={name}
             onChange={onChangeText}
-            size="md"
             id="name"
             placeholder="이름"
             type="text"
           />
-        </div>
+        </label>
       )}
-      <div className="h-[98px]">
+      <label htmlFor="content">내용
         <TextAreaField
           value={content}
           maxLength={300}
           id="content"
-          placeholder="댓글 입력"
+          placeholder="남기고 싶은 이야기를 적어주세요. (10자 이상)"
           onChange={onChangeText}
         />
-      </div>
-      <div className="flex  gap-3 justify-between max-[500px]:flex-col  max-[500px]:place-items-end">
+      </label>
+      <div className="guestbook-actions">
         <CommentsCaptcha
           captchaKey={captchaKey}
           onTokenChange={setCaptchaToken}
         />
-        <DefButton
-          type="submit"
-          className="text-button1 w-[120px] h-[40px] "
-          btnColor="cyan"
-          innerItem="댓글 작성"
-        />
+        <div className="guestbook-submit"><DefButton type="submit" btnColor="cyan" innerItem="댓글 작성" isLoading={isPending} loadingLabel="댓글 등록 중" /></div>
       </div>
     </form>
   );

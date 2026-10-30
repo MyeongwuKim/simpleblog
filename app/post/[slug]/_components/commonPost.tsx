@@ -1,5 +1,7 @@
 "use client";
 
+import "./postActions.css";
+
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -31,7 +33,8 @@ import {
 } from "react-icons/io5";
 import { useUI } from "@/components/providers/uiProvider";
 import PostSkeleton from "@/components/ui/skeleton";
-import InfiniteScrollProvider from "@/components/layout/InfiniteScroll/infiniteScrollProvider";
+import RelatedPosts from "./relatedPosts";
+import PostActions from "./postActions";
 import TagItem from "@/components/ui/items/tagItem";
 import FooterItem from "@/components/ui/items/postFooterItem";
 import { usePostDetailContext } from "@/components/providers/postDetailProvider";
@@ -52,6 +55,7 @@ const PostSide = dynamic(() => import("./postSide"), {
   loading: () => null,
 });
 
+/** 글 상세의 조회·본문·컬렉션 이동·인접 글을 조합한다. 작성자에게는 기존 수정·삭제·통계 기능을 제공한다. */
 export default function CommonPost({ postId }: { postId: string }) {
   const { data: session } = useSession();
   const queryClient = useQueryClient();
@@ -192,7 +196,7 @@ export default function CommonPost({ postId }: { postId: string }) {
 
   if (isPostLoading || !postData || isPending || postError) {
     return (
-      <div className="layout mt-20 h-full relative">
+      <div className="layout h-full relative">
         <PostSkeleton />;
       </div>
     );
@@ -200,7 +204,7 @@ export default function CommonPost({ postId }: { postId: string }) {
 
   return (
     <>
-      <div className="layout mt-20 h-full relative">
+      <div className="layout h-full relative">
         <PostHead
           ref={headRef}
           title={postData.data.title}
@@ -233,20 +237,7 @@ export default function CommonPost({ postId }: { postId: string }) {
           isError={sibError}
         />
       </div>
-      <div className="z-30 bg-bg-page2 relative">
-        <h2 className="text-text1 text-2xl my-20 text-center">
-          이 게시물과 관련된 글
-        </h2>
-        <div className="relative h-auto py-16 mt-[120px] min-md:px-16 max-md:px-8 px-4">
-          <InfiniteScrollProvider
-            type="relatedPosts"
-            queryKey={[
-              "relatedPosts",
-              { tags: postData.data.tag.map((v) => v.body), excludeId: postId },
-            ]}
-          />
-        </div>
-      </div>
+      <RelatedPosts postId={postId} tags={postData.data.tag.map((tag) => tag.body)} />
     </>
   );
 }
@@ -281,7 +272,7 @@ export function PostBody({
     !!thumbnail && !!firstImageId && thumbnail === firstImageId;
 
   return (
-    <div id="post-body" className="my-40 min-h-[100px]">
+    <div id="post-body" className="mt-10 mb-16 min-h-[100px]">
       {!shouldHideThumbnail && thumbnail && thumbData && (
         <div className="w-full max-w-[768px] mx-auto flex justify-center">
           <Image
@@ -328,25 +319,13 @@ const PostHead = React.forwardRef<HTMLDivElement, HeadProps>(
       route.push(`/?tag=${body}`);
     }, [route]);
     return (
-      <div id="post-head" className="mt-20">
-        <h1 ref={ref} className="font-bold text-5xl leading-[1.5] mb-8">
+      <div id="post-head" className="post-detail-heading">
+        <h1 ref={ref} className="mb-6">
           {title}
         </h1>
-        <div className="w-full flex justify-between mb-2 [&_span]:text-lg [&_span]:text-text3">
-          <span>{formateDate(createdAt, "NOR")}</span>
-          {session && (
-            <div className={`gap-2 flex`}>
-              <Link href={`/post-stats/${postId}`}>
-                <span>통계</span>
-              </Link>
-              <Link href={`/write?id=${postId}`}>
-                <span>수정</span>
-              </Link>
-              <span className="cursor-pointer" onClick={removeEvt}>
-                삭제
-              </span>
-            </div>
-          )}
+        <div className="post-detail-meta">
+          <time dateTime={new Date(createdAt).toISOString()}>{formateDate(createdAt, "NOR")}</time>
+          {session && <PostActions postId={postId} onDelete={removeEvt} />}
         </div>
         <div className="flex flex-wrap gap-2">
           {tag.length <= 0 ? (
@@ -374,21 +353,16 @@ interface PostFooterProps {
   isError: boolean;
 }
 function PostFooter({ next, prev, isError }: PostFooterProps) {
+  if ((!prev || isError) && !next) return null;
   return (
-    <div className="mt-30">
-      <div className="w-full grid grid-cols-2 gap-8">
-        {!isError && prev ? (
+    <nav aria-label="이전·다음 글" className={`post-navigation ${!prev || isError || !next ? "single" : ""}`}>
+        {!isError && prev && (
           <FooterItem slug={prev?.slug} title={prev?.title} dir={0} />
-        ) : (
-          <div></div>
         )}
-        {next ? (
+        {next && (
           <FooterItem slug={next?.slug} title={next?.title} dir={1} />
-        ) : (
-          <div></div>
         )}
-      </div>
-    </div>
+    </nav>
   );
 }
 
@@ -439,7 +413,7 @@ function CollectionListBox({
   if (isLoading || isError || !collectionData) return null;
 
   return (
-    <div className="rounded-xl bg-background2 p-6 mt-8">
+    <div className="rounded-sm border border-border1 p-5 mt-8">
       {/* Header */}
       <div className="flex items-center justify-between">
         <h2 className="text-2xl font-semibold text-text2">

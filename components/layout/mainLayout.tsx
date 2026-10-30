@@ -1,91 +1,39 @@
 "use client";
-import { Suspense, useEffect, useRef, useState } from "react";
+
 import { usePathname } from "next/navigation";
 import Head from "./commonHead";
-import Postfilter from "./postFilter";
 import { useHeaderVisibility } from "../providers/HeaderVisibilityProvider";
+import { useAutoHideHeader } from "./hooks/useAutoHideHeader";
+import BlogIdentity from "./blogIdentity";
+import CustomTabs from "../ui/buttons/TabButtons";
 
-type MainLayoutType = {
-  children: React.ReactNode;
-};
-
-export default function MainLayout({ children }: MainLayoutType) {
+/** 글쓰기·로그인은 자체 화면을 사용한다. 글 상세와 설정·통계·임시글 관리에서는 블로그 메뉴를 숨긴다. */
+export default function MainLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const bigHeaderPrefixes = ["/profile", "/collections", "/comments"];
-  const isBigHeader =
-    pathname === "/" || bigHeaderPrefixes.some((p) => pathname.endsWith(p));
-  const isWide = pathname === "/" || pathname == "/collections";
-
-  const headerHeight = isBigHeader ? 120 : 60;
-
-  const [translate, setTranslate] = useState(0); // 헤더 y 이동 값
-  const lastScrollY = useRef(0);
-
-  useEffect(() => {
-    const handleScroll = () => {
-      const currentY = Math.max(window.scrollY, 0);
-      const diff = currentY - lastScrollY.current;
-
-      let next = translate + diff;
-
-      // 범위 제한
-      if (next < 0) next = 0;
-      if (next > headerHeight) next = headerHeight;
-
-      // 최상단에서는 무조건 붙기
-      if (currentY === 0) next = 0;
-
-      setTranslate(next);
-      lastScrollY.current = currentY;
-    };
-
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, [translate, headerHeight]);
   const { showHead } = useHeaderVisibility();
+  const isOverview = ["/", "/collections", "/comments"].includes(pathname);
+  const isReading = pathname.startsWith("/post/");
+  const isSettings = pathname === "/setting" || pathname.startsWith("/setting/");
+  const isStatistics = pathname.startsWith("/post-stats/");
+  const isDrafts = pathname === "/temp" || pathname.startsWith("/temp/");
+  const { headerRef, hiddenPixels } = useAutoHideHeader(`${pathname}:${showHead}`);
 
-  if (!showHead) {
-    return (
-      <div className="absolute flex justify-center w-full h-full min-md:px-16 max-md:px-8 px-4">
-        {children}
-      </div>
-    );
+  if (pathname.startsWith("/write") || pathname.startsWith("/auth")) {
+    return <>{children}</>;
   }
-
+  if (!showHead) {
+    return <div className="headerless-layout">{children}</div>;
+  }
   return (
     <>
-      {pathname.startsWith("/write") || pathname.startsWith("/auth") ? (
-        <>{children}</>
-      ) : (
-        <>
-          <div
-            className={`fixed w-full top-0 left-0 px-16 z-50
-              bg-background1 shadow-md transition-[height] duration-200
-              ${isBigHeader ? "h-[120px]" : "h-[60px]"}
-            `}
-            style={{
-              transform: `translateY(-${translate}px)`,
-              transition: "transform 0.1s linear, height 0.2s ease",
-            }}
-          >
-            <Head />
-          </div>
-          <div
-            className={`absolute h-[calc(100%-${
-              isBigHeader ? "120px" : "60px"
-            })] w-full py-16 ${isBigHeader ? "top-[120px]" : "top-[60px]"} ${
-              isWide && "min-md:px-16 max-md:px-8 px-4"
-            }`}
-          >
-            {pathname === "/" && (
-              <Suspense fallback={null}>
-                <Postfilter />
-              </Suspense>
-            )}
-            <div className="relative"> {children}</div>
-          </div>
-        </>
-      )}
+      <a className="skip-link" href="#main-content">본문으로 이동</a>
+      <header ref={headerRef} className="blog-header" style={{ transform: `translateY(-${hiddenPixels}px)` }}><Head /></header>
+      {!isReading && !isSettings && !isStatistics && !isDrafts && <div className={`blog-overview ${isOverview ? "" : "without-identity"}`}>
+        {isOverview && <BlogIdentity />}
+        <CustomTabs />
+      </div>}
+      <main id="main-content" className={`blog-main ${isOverview ? "overview-main" : ""}`}>{children}</main>
+      <footer className="blog-footer">© 북마크블로그</footer>
     </>
   );
 }

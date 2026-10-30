@@ -1,62 +1,26 @@
 "use client";
-import { useQuery } from "@tanstack/react-query";
-import { Spinner } from "flowbite-react";
 
-const fetchPostStats = async (postId: string) => {
-  const baseUrl = process.env.NEXTAUTH_URL ?? ""; // undefined면 빈 문자열
-  const url = `${baseUrl}/api/post/${postId}/view`;
-  const res = await fetch(url, {
-    cache: "no-store",
-  });
+import Link from "next/link";
+import { FiArrowLeft } from "react-icons/fi";
+import DefButton from "@/components/ui/buttons/defButton";
+import { usePostStats } from "./usePostStats";
+import PostStatsMetrics from "./postStatsMetrics";
+import "./postStats.css";
 
-  const jsonData = await res.json();
+/** 글 제목과 조회수 요약을 조합한다. 통계 오류에서는 재시도를 제공하고 원문 복귀 링크를 유지한다. */
+export default function PostStatsBody({ postId, title, slug }: { postId: string; title: string; slug: string }) {
+  const { data, isLoading, isError, refetch, isFetching } = usePostStats(postId);
 
-  if (!jsonData.ok) {
-    throw new Error(`API 오류 (${jsonData.error})`);
-  }
-
-  return jsonData;
-};
-export default function PostStatsBody({ postId }: { postId: string }) {
-  const {
-    data: statsData,
-    isLoading,
-  } = useQuery<QueryResponse<PostStatsType>>({
-    queryKey: ["poststats", postId],
-    queryFn: () => {
-      return fetchPostStats(postId);
-    },
-    staleTime: 600 * 1000,
-  });
-
-  if (isLoading)
-    return (
-      <div className=" w-full flex items-center justify-center">
-        <Spinner size="lg" color="info" />
-      </div>
-    );
-
-  return (
-    <div className="px-6  w-full">
-      <div className="rounded-xl bg-background1 p-6 shadow-md  ">
-        <ul className="space-y-3 text-2xl text-text2">
-          <li className="flex justify-between">
-            <span className="">전체</span>
-            <span className="font-semibold">{statsData?.data.total}</span>
-          </li>
-          <li className="flex justify-between">
-            <span className="">오늘</span>
-            <span className="font-semibold">{statsData?.data.today}</span>
-          </li>
-          <li className="flex justify-between">
-            <span className="">어제</span>
-            <span className="font-semibold">{statsData?.data.yesterday}</span>
-          </li>
-        </ul>
-      </div>
-
-      {/* 구분선 */}
-      <div className="my-10 border-t border-border1" />
-    </div>
-  );
+  return <section className="post-stats" aria-labelledby="post-stats-title">
+    <Link className="stats-back" href={`/post/${slug}`}><FiArrowLeft aria-hidden="true" />게시글로 돌아가기</Link>
+    <header className="stats-heading">
+      <h1 id="post-stats-title">조회 통계</h1>
+      <p>{title}</p>
+    </header>
+    {isError ? <div className="stats-error" role="alert">
+      <p>조회수를 불러오지 못했습니다.</p>
+      <div><DefButton btnColor="cyan" innerItem="다시 시도" isLoading={isFetching} loadingLabel="조회수 불러오는 중" onClickEvt={() => { void refetch(); }} /></div>
+    </div> : <PostStatsMetrics stats={data?.data} isLoading={isLoading} />}
+    <p className="stats-note">같은 IP의 하루 중복 조회는 한 번으로 집계합니다. 일별 통계는 UTC 기준입니다.</p>
+  </section>;
 }

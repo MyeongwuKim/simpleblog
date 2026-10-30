@@ -1,37 +1,33 @@
 "use client";
 import { useTheme } from "next-themes";
 import { useCallback, useEffect, useState } from "react";
-import CustomTabs from "../ui/buttons/TabButtons";
 import { TfiWrite } from "react-icons/tfi";
-import ToggleButton from "../ui/buttons/toggleButton";
 import { IoSunny, IoMoon } from "react-icons/io5";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { HiCog, HiLogout } from "react-icons/hi";
 import DropdownProfile from "../ui/dropdown/dropdownProfile";
 import { FaBookBookmark } from "react-icons/fa6";
 import { FaSave } from "react-icons/fa";
 import { useProfileQuery } from "../ui/profile/query";
 import { signIn, signOut } from "next-auth/react";
-import DefButton from "../ui/buttons/defButton";
 import { Skeleton } from "../ui/skeleton";
+import Link from "next/link";
 
-const showList = ["/", "/profile", "/comments", "/collections"];
-
+/** 블로그 이름, 테마 전환과 인증 상태에 맞는 계정 메뉴를 표시한다. 화면별 메뉴와 소개는 MainLayout에서 배치한다. */
 export default function Head() {
-  const { setTheme, theme } = useTheme();
+  const { setTheme, resolvedTheme } = useTheme();
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isAuthChecking, setIsAuthChecking] = useState(true);
-  const [myTheme, setMyTheme] = useState<string | undefined>(theme);
+  const [mounted, setMounted] = useState(false);
   const route = useRouter();
-  const pathname = usePathname();
 
   const { data, isLoading: isProfileLoading } = useProfileQuery({
     enabled: isLoggedIn,
   });
 
   useEffect(() => {
-    setTheme(myTheme!);
-  }, [myTheme, setTheme]);
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -63,39 +59,27 @@ export default function Head() {
   return (
     <div
       id="HeadView"
-      className="w-full h-full flex items-center py-2 gap-2 flex-col justify-center"
+      className="blog-header-inner"
     >
-      <div className="flex justify-between w-full">
-        <div
-          onClick={() => route.push("/")}
-          className="flex items-center gap-2 text-text1 cursor-pointer"
+      <div className="blog-header-top">
+        <Link
+          href="/"
+          className="blog-brand"
         >
-          <FaBookBookmark className="w-6 h-6" />
-          <span className="sm:text-xl font-semibold">북마크블로그</span>
-        </div>
+          <FaBookBookmark aria-hidden="true" className="w-4 h-4" />
+          <span>북마크블로그</span>
+        </Link>
 
         <div className="w-auto flex items-center gap-3">
-          <div className="relative w-[35px] h-[35px]">
-            <ToggleButton
-              clickCallback={(isChecked) => {
-                if (isChecked) setMyTheme("light");
-                else setMyTheme("dark");
-              }}
-              isCheck={myTheme == "light"}
-              checkIcon={<IoSunny className="w-[2rem] h-[2rem] relative" />}
-              unCheckIcon={<IoMoon className="w-[2rem] h-[2rem] relative" />}
-            />
-          </div>
+          <button type="button" className="theme-button"
+            aria-label={mounted && resolvedTheme === "dark" ? "라이트 모드로 전환" : "다크 모드로 전환"}
+            onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
+            {mounted && resolvedTheme === "dark" ? <IoMoon /> : <IoSunny />}
+          </button>
           {isAuthChecking ? (
             <Skeleton className="h-[35px] w-[90px]" rounded="rounded-md" />
           ) : !isLoggedIn ? (
-            <DefButton
-              className="h-[35px] w-[90px] text-base"
-              btnColor={"gray"}
-              outline={true}
-              innerItem={"로그인"}
-              onClickEvt={loginBtnClick}
-            />
+            <button type="button" className="login-button" onClick={loginBtnClick}>로그인</button>
           ) : isProfileLoading ? (
             <Skeleton className="h-[35px] w-[35px]" rounded="rounded-full" />
           ) : (
@@ -130,7 +114,6 @@ export default function Head() {
         </div>
       </div>
 
-      {showList.includes(pathname) && <CustomTabs />}
     </div>
   );
 }

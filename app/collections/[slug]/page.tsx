@@ -54,7 +54,7 @@ export default async function CollectionDetail({ params }: PageProps) {
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
       <div className="layout relative h-full">
-        <h2 className="text-xl text-text5 pb-2 border-text5 border-b-4 w-auto inline">
+        <h2 className="section-label">
           컬렉션
         </h2>
         <CollectionsBody collectionId={colletionData.id} />

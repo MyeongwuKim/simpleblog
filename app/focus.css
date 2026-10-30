@@ -1,0 +1,10 @@
+/* 컴포넌트의 기본 테두리는 두고, 포커스 때 바깥에 겹치는 아웃라인과 링을 제거한다. */
+:where(button, a, input, textarea, select, [tabindex]):focus,
+:where(button, a, input, textarea, select, [tabindex]):focus-visible {
+  outline: none;
+  outline-width: 0;
+  outline-offset: 0;
+  --tw-ring-shadow: 0 0 #0000;
+  --tw-ring-offset-shadow: 0 0 #0000;
+  box-shadow: none;
+}

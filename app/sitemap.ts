@@ -8,7 +8,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = "https://mw-simpleblog.vercel.app";
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: `${baseUrl}/` },
-    { url: `${baseUrl}/profile` },
+    { url: `${baseUrl}/collections` },
   ];
 
   try {

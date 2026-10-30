@@ -5,51 +5,20 @@ import { Collection } from "@prisma/client";
 import Image from "next/image";
 import Link from "next/link";
 import React from "react";
-import { FiFolder } from "react-icons/fi";
+import { FiArrowUpRight, FiLayers } from "react-icons/fi";
 
-function CollectionCardItem({
-  updatedAt,
-  slug,
-  title,
-  thumbnail,
-  _count: { posts },
-}: Collection & { _count: { posts: number } }) {
+/** 실제 썸네일과 제목·글 개수로 컬렉션 묶음을 표시한다. 표지가 없으면 중립적인 묶음 아이콘을 표시한다. */
+function CollectionCardItem({ updatedAt, slug, title, thumbnail, _count: { posts } }: Collection & { _count: { posts: number } }) {
   return (
-    <div className="w-full h-[280px] relative flex flex-col bg-transparent">
-      <div className="flex h-full flex-col justify-center bg-transparent">
-        <Link
-          className="relative bg-background2 w-full h-full flex justify-center items-center"
-          href={`/collections/${slug}`}
-        >
-          {thumbnail ? (
-            <Image
-              fill
-              src={getDeliveryDomain(thumbnail, "thumbnail")}
-              alt={title}
-              sizes="(max-width: 768px) 100vw, 400px"
-              className="object-cover"
-            />
-          ) : (
-            <FiFolder className="w-14 h-14 text-text3" />
-          )}
-        </Link>
-
-        <div className="mt-4 gap-2 flex flex-col">
-          <Link
-            href={`/collections/${slug}`}
-            className="line-clamp-1 text-text1 leading-[1.5em] text-base"
-          >
-            <h4 className="">{title}</h4>
-          </Link>
-          <div className="flex gap-2 text-sm">
-            <span className="text-text1">{posts}개의 포스트</span>
-            <span className="text-text3">
-              업데이트 {formatRelativeTime(updatedAt)}
-            </span>
-          </div>
-        </div>
+    <Link href={`/collections/${slug}`} className="collection-card">
+      <div className="collection-cover">
+        {thumbnail ? <Image fill src={getDeliveryDomain(thumbnail, "thumbnail")} alt=""
+          sizes="(max-width: 600px) calc(100vw - 40px), (max-width: 900px) 45vw, 406px" className="object-cover" />
+          : <FiLayers aria-hidden="true" className="collection-cover-placeholder" />}
       </div>
-    </div>
+      <div className="collection-card-title"><h2>{title}</h2><FiArrowUpRight aria-hidden="true" /></div>
+      <div className="collection-card-meta"><span><FiLayers aria-hidden="true" />{posts}개의 글</span><time dateTime={new Date(updatedAt).toISOString()}>업데이트 {formatRelativeTime(updatedAt)}</time></div>
+    </Link>
   );
 }
 

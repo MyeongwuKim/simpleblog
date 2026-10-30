@@ -13,7 +13,7 @@ import PostCardItem from "@/components/ui/items/postCardItem";
 import CommentItem from "@/components/ui/items/commentItem";
 import TempItem from "@/components/ui/items/tempItem";
 
-import { CardItemSkeleton, TempItemSkeleton } from "@/components/ui/skeleton";
+import { CollectionCardSkeleton, DraftItemSkeleton, PostListSkeleton, TempItemSkeleton } from "@/components/ui/skeleton";
 import { Collection, Comment, Image, Post } from "@prisma/client";
 import { InfiniteData, useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
@@ -56,45 +56,37 @@ const rendererMap: {
 } = {
   post: {
     layout:
-      "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4",
+      "post-list",
     fetcher: fetchPosts,
     renderContent: (item: Post & { images: Image[] }) => (
       <PostCardItem key={item.id} {...item} />
     ),
     renderSkeleton: (i) => (
-      <div className="h-[300px]" key={i}>
-        <CardItemSkeleton />
-      </div>
+      <PostListSkeleton key={i} />
     ),
   },
   collections: {
-    layout: "grid max-sm:grid-cols-1 grid-cols-2 gap-4",
+    layout: "collection-grid",
     fetcher: fetchFeedCollections,
     renderContent: (item: Collection & { _count: { posts: number } }) => (
       <CollectionCardItem key={item.id} {...item} />
     ),
     renderSkeleton: (i) => (
-      <div className="h-[300px]" key={i}>
-        <CardItemSkeleton />
-      </div>
+      <CollectionCardSkeleton key={i} />
     ),
   },
   temp: {
-    layout: "flex flex-wrap flex-col gap-4",
+    layout: "draft-list",
     fetcher: fetchTempPosts,
     renderContent: (item: Post) => (
-      <div key={item.id} className="h-[170px]">
-        <TempItem {...item} />
-      </div>
+      <TempItem key={item.id} {...item} />
     ),
     renderSkeleton: (i) => (
-      <div key={i} className="h-[170px]">
-        <TempItemSkeleton />
-      </div>
+      <DraftItemSkeleton key={i} />
     ),
   },
   comments: {
-    layout: "flex flex-wrap flex-col gap-4",
+    layout: "comment-list",
     fetcher: fetchComments,
     renderContent: (item: Comment) => <CommentItem key={item.id} {...item} />,
     renderSkeleton: (i) => (
@@ -105,21 +97,18 @@ const rendererMap: {
   },
   relatedPosts: {
     layout:
-      "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4",
+      "post-list related-post-list",
     fetcher: fetchRelatedPosts,
     renderContent: (item: Post & { images: Image[] }) => (
-      <div key={item.id} className="h-[300px] floatBox">
-        <PostCardItem {...item} />
-      </div>
+      <PostCardItem key={item.id} {...item} />
     ),
     renderSkeleton: (i) => (
-      <div className="h-[300px]" key={i}>
-        <CardItemSkeleton />
-      </div>
+      <PostListSkeleton key={i} />
     ),
   },
 };
 
+/** 종류별 조회·렌더링을 연결하고 스크롤 하단에서 다음 페이지를 불러온다. 실패한 페이지가 있으면 자동 조회를 멈춘다. */
 export default function InfiniteScrollProvider<T extends DataType>({
   queryKey,
   type,
@@ -181,6 +170,8 @@ export default function InfiniteScrollProvider<T extends DataType>({
         return "작성된 임시글이 없습니다.";
       case "comments":
         return "작성된 댓글이 없습니다.";
+      case "collections":
+        return "작성된 컬렉션이 없습니다.";
       default:
         return "관련된 글이 없습니다.";
     }
@@ -218,7 +209,7 @@ export default function InfiniteScrollProvider<T extends DataType>({
         ) : flatData.length > 0 ? (
           <>
             {flatData.map(rendererMap[type].renderContent)}
-            <div ref={ref} className="h-10 w-full" />
+            <div ref={ref} className="h-10 w-full col-span-full" />
           </>
         ) : (
           pageErrors.length <= 0 && (

@@ -1,0 +1,51 @@
+/* 화면 높이는 작업 영역이 소유하고, 각 패널만 스크롤해 하단 동작이 밀리지 않게 한다. */
+.write-workspace { height: 100dvh; min-height: 0; width: 100%; display: flex; flex-direction: column; overflow: hidden; background: var(--color-bg-page2); }
+.write-panes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: 1; min-height: 0; }
+.write-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.write-pane-heading { flex-shrink: 0; padding: 14px 32px; border-bottom: 1px solid var(--color-border1); font-size: 12px; color: var(--color-text3); }
+.write-preview-pane { border-left: 1px solid var(--color-border1); background: var(--color-background2); }
+.write-editor-scroll, .write-preview-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.write-editor-document { display: flex; flex-direction: column; min-height: 100%; }
+.write-editor-heading { padding: 28px 32px 0; }
+.write-title { display: block; width: 100%; min-height: 54px; resize: none; border: 0; outline: 0; background: transparent; color: var(--color-text1); font-size: 32px; font-weight: 700; line-height: 1.5; letter-spacing: -.8px; padding: 0; }
+.write-title::placeholder { color: var(--color-text3); }
+.write-title-divider { width: 40px; height: 2px; background: var(--color-border1); margin-block: 20px; }
+.write-toolbar-wrap { margin-top: 18px; padding-block: 8px; border-block: 1px solid var(--color-border1); }
+.write-toolbar { display: flex; align-items: center; overflow-x: auto; scrollbar-width: thin; gap: 2px; color: var(--color-text2); }
+.write-toolbar > button, .write-toolbar > label { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 40px; flex-shrink: 0; border-radius: 4px; font-size: 13px; color: var(--color-text2); cursor: pointer; }
+.write-toolbar > button:hover, .write-toolbar > label:hover { background: var(--color-background2); }
+.write-toolbar > button svg, .write-toolbar > label svg { width: 21px; height: 21px; }
+.write-toolbar > span { height: 18px; border: 0; border-left: 1px solid var(--color-border1); margin-inline: 5px; flex-shrink: 0; }
+.write-editor-content { flex: 1; min-height: 240px; padding: 22px 32px 40px; cursor: text; }
+.write-editor-content .cm-editor, .write-editor-content .cm-scroller { min-height: 200px; }
+.write-editor-content .cm-content { font-family: var(--font-pretendard), system-ui, sans-serif; font-size: 16px; line-height: 1.9; overflow-wrap: anywhere; }
+.write-preview-scroll { padding: 28px 40px 48px; }
+.write-preview-title { font-size: 32px; font-weight: 700; line-height: 1.5; letter-spacing: -.8px; white-space: pre-line; overflow-wrap: anywhere; margin-bottom: 28px; }
+.write-preview-title:empty { margin: 0; }
+.write-footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-shrink: 0; min-height: 76px; padding: 14px 24px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--color-border1); background: var(--color-bg-page2); }
+.write-footer button { height: 44px; min-width: 86px; padding: 10px 18px; font-size: 14px; border-radius: 5px; font-weight: 550; }
+.write-exit button, .write-save-actions > div:first-child:not(:last-child) button { background: transparent; color: var(--color-text2); }
+.write-exit button:hover, .write-save-actions > div:first-child:not(:last-child) button:hover { background: var(--color-background2); }
+.write-save-actions { display: flex; gap: 10px; }
+.write-publish button { background: var(--color-text1); color: var(--color-bg-page2); }
+.write-publish button:hover { background: var(--color-text1); opacity: .85; }
+.write-mobile-switch { display: none; }
+@media (max-width: 1055px) {
+  .write-panes { grid-template-columns: minmax(0, 1fr); }
+  .write-mobile-switch { display: flex; flex-shrink: 0; gap: 24px; padding-inline: 24px; border-bottom: 1px solid var(--color-border1); }
+  .write-mobile-switch button { min-height: 48px; font-size: 13px; color: var(--color-text3); border-bottom: 2px solid transparent; cursor: pointer; }
+  .write-mobile-switch button[aria-pressed="true"] { color: var(--color-text1); border-bottom-color: var(--color-text1); }
+  .write-pane-heading { display: none; }
+  .write-panes[data-active-pane="editor"] .write-preview-pane, .write-panes[data-active-pane="preview"] .write-editor-pane { display: none; }
+  .write-preview-pane { border-left: 0; background: var(--color-bg-page2); }
+}
+@media (max-width: 600px) {
+  .write-editor-heading { padding: 24px 20px 0; }
+  .write-title, .write-preview-title { font-size: 27px; }
+  .write-editor-content { padding: 20px 20px 32px; }
+  .write-preview-scroll { padding: 24px 20px 32px; }
+  .write-footer { padding-inline: 12px; min-height: 72px; }
+  .write-footer button { padding-inline: 12px; min-width: 76px; font-size: 13px; }
+  .write-save-actions { gap: 4px; }
+  .write-mobile-switch { padding-inline: 20px; }
+}

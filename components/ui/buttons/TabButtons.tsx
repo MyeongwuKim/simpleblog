@@ -1,96 +1,43 @@
 "use client";
+
 import { useRouter, usePathname } from "next/navigation";
-import { useLayoutEffect, useRef, useState } from "react";
-import { HiUserCircle } from "react-icons/hi";
-import { IconType } from "react-icons/lib";
-import { MdDashboard, MdInsertComment } from "react-icons/md";
-import { LuFolders } from "react-icons/lu";
+import { useId } from "react";
+import { motion, useReducedMotion } from "framer-motion";
+import "./tabButtons.css";
 
-export type TabItemType = {
-  title: string;
-  icon: IconType;
-  pathname: string;
-};
-
-const tabList: TabItemType[] = [
-  { title: "게시글", icon: MdDashboard, pathname: "/" },
-  { title: "컬렉션", icon: LuFolders, pathname: "/collections" },
-  { title: "프로필", icon: HiUserCircle, pathname: "/profile" },
-  { title: "방명록", icon: MdInsertComment, pathname: "/comments" },
+const tabList = [
+  { title: "게시글", pathname: "/" },
+  { title: "컬렉션", pathname: "/collections" },
+  { title: "방명록", pathname: "/comments" },
 ];
 
+/** 경로에 맞는 메뉴를 표시하고 같은 layoutId의 밑줄을 새 탭 위치로 이동한다. 모션 줄이기 설정에서는 즉시 바꾼다. */
 export default function CustomTabs() {
   const router = useRouter();
   const pathname = usePathname();
-  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const [underline, setUnderline] = useState<{
-    left: number;
-    width: number;
-  } | null>(null);
-
-  const isPostPage =
-    pathname === "/" ||
-    (!pathname.startsWith("/profile") &&
-      !pathname.startsWith("/comments") &&
-      !pathname.startsWith("/post") &&
-      !pathname.startsWith("/collections"));
-
-  let activeIndex = tabList.findIndex((t) => t.pathname === pathname);
-  if (isPostPage) activeIndex = 0;
-
-  useLayoutEffect(() => {
-    function updateUnderline() {
-      if (activeIndex !== -1 && tabRefs.current[activeIndex]) {
-        const el = tabRefs.current[activeIndex]!;
-        setUnderline({
-          left: el.offsetLeft,
-          width: el.offsetWidth,
-        });
-      }
-    }
-    updateUnderline();
-    window.addEventListener("resize", updateUnderline);
-    return () => window.removeEventListener("resize", updateUnderline);
-  }, [activeIndex, pathname]);
-
+  const indicatorId = useId();
+  const reduceMotion = useReducedMotion();
   return (
-    <div className="flex flex-col gap-2 relative max-w-[768px] w-full">
-      <div className="w-full flex text-center relative sm:justify-center">
-        {tabList.map((tab, i) => {
-          const Icon = tab.icon;
-          const isActive = i === activeIndex;
-          return (
-            <button
-              key={tab.pathname}
-              ref={(el) => {
-                tabRefs.current[i] = el;
-              }}
-              onClick={() => router.push(tab.pathname)}
-              className={`flex flex-1 min-w-0 items-center justify-center
-    rounded-t-lg p-4 text-sm focus:outline-none
-    ${
-      isActive
-        ? "text-text1 font-bold"
-        : "text-text3 hover:text-text2 cursor-pointer"
-    }`}
-            >
-              <Icon className="mr-2 h-5 w-5 shrink-0" />
-              <span className="truncate max-[390px]:hidden">{tab.title}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {underline && (
-        <div
-          className="absolute border-b-2 ease-in-out duration-200 border-text1"
-          style={{
-            bottom: 0,
-            left: underline.left,
-            width: underline.width,
-          }}
-        />
-      )}
-    </div>
+    <nav className="blog-nav" aria-label="블로그 메뉴">
+      {tabList.map((tab) => {
+        const isActive = tab.pathname === "/"
+          ? pathname === "/" || pathname.startsWith("/post/")
+          : pathname.startsWith(tab.pathname);
+        return (
+          <button key={tab.pathname} type="button"
+            aria-current={isActive ? "page" : undefined}
+            onClick={() => router.push(tab.pathname)}>
+            {tab.title}
+            {isActive && <motion.span
+              aria-hidden="true"
+              className="blog-nav-indicator"
+              layoutId={indicatorId}
+              initial={false}
+              transition={{ layout: { duration: reduceMotion ? 0 : 0.3, ease: [0.22, 1, 0.36, 1] } }}
+            />}
+          </button>
+        );
+      })}
+    </nav>
   );
 }

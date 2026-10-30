@@ -509,34 +509,29 @@ const ToolBar: NextPage<IToolBar> = (props) => {
 
   return (
     <div className="w-full h-full relative">
-      <div
-        className="bg-bg-page2 flex  items-center relative h-auto font-semibold
-      [&>button]:text-text3 [&>button]:hover:bg-bg-page1 [&>button]:w-[3rem] [&>button]:h-[3rem]
-      [&>label]:hover:bg-bg-page1  [&>label]:text-text3 [&>label]:w-[3rem] [&>label]:h-[3rem]
-      [&>button]:select-none"
-      >
+      <div className="write-toolbar" role="toolbar" aria-label="마크다운 서식">
         <button
           className="w-[3rem] h-[3rem] relative"
-          onClick={() => onOneSymbolEvt("#")}
+          type="button" aria-label="큰 제목" title="큰 제목" onClick={() => onOneSymbolEvt("#")}
         >
           H1
         </button>
         <button
           className="w-12 h-12 relative"
-          onClick={() => onOneSymbolEvt("##")}
+          type="button" aria-label="중간 제목" title="중간 제목" onClick={() => onOneSymbolEvt("##")}
         >
           H2
         </button>
         <button
           className="w-12 h-12 sm:w-6 sm:h-6 relative hover:dark:bg-zinc-800 hover:bg-slate-200"
-          onClick={() => onOneSymbolEvt("###")}
+          type="button" aria-label="작은 제목" title="작은 제목" onClick={() => onOneSymbolEvt("###")}
         >
           H3
         </button>
         <span className="relative h-6 border-[1px] dark:border-zinc-500 mx-2" />
         <button
           className="w-12 h-12 sm:w-6 sm:h-6relative hover:dark:bg-zinc-800 hover:bg-slate-200"
-          onClick={() => onTwoSymbolEvt("**")}
+          type="button" aria-label="굵게" title="굵게" onClick={() => onTwoSymbolEvt("**")}
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -555,7 +550,7 @@ const ToolBar: NextPage<IToolBar> = (props) => {
         </button>
         <button
           className="w-12 h-12 sm:w-6 sm:h-6 relative hover:dark:bg-zinc-800 hover:bg-slate-200"
-          onClick={() => onTwoSymbolEvt("_")}
+          type="button" aria-label="기울임" title="기울임" onClick={() => onTwoSymbolEvt("_")}
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -574,7 +569,7 @@ const ToolBar: NextPage<IToolBar> = (props) => {
         </button>
         <button
           className="w-12 h-12 sm:w-6 sm:h-6 relative hover:dark:bg-zinc-800 hover:bg-slate-200"
-          onClick={() => onTwoSymbolEvt("~~")}
+          type="button" aria-label="취소선" title="취소선" onClick={() => onTwoSymbolEvt("~~")}
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -594,7 +589,7 @@ const ToolBar: NextPage<IToolBar> = (props) => {
         <span className="relative h-6 border-[1px] dark:border-gray-500 mx-2" />
         <button
           className="w-12 h-12 sm:w-6 sm:h-6 relative hover:dark:bg-zinc-800 hover:bg-slate-200"
-          onClick={() => onLinkEvt()}
+          type="button" aria-label="링크 삽입" title="링크 삽입" onClick={() => onLinkEvt()}
         >
           <svg
             stroke="currentColor"
@@ -609,7 +604,7 @@ const ToolBar: NextPage<IToolBar> = (props) => {
         </button>
         <button
           className="w-12 h-12 sm:w-6 sm:h-6 relative hover:dark:bg-zinc-800 hover:bg-slate-200"
-          onClick={() => onCodeEvt()}
+          type="button" aria-label="코드 삽입" title="코드 삽입" onClick={() => onCodeEvt()}
         >
           <svg
             stroke="currentColor"
@@ -622,7 +617,7 @@ const ToolBar: NextPage<IToolBar> = (props) => {
             <path d="M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z"></path>
           </svg>
         </button>
-        <button className="" onClick={() => onOneSymbolEvt(">")}>
+        <button className="" type="button" aria-label="인용" title="인용" onClick={() => onOneSymbolEvt(">")}>
           <svg
             stroke="currentColor"
             fill="currentColor"
@@ -635,7 +630,7 @@ const ToolBar: NextPage<IToolBar> = (props) => {
           </svg>
         </button>
         <label
-          htmlFor="image"
+          htmlFor="image" title="이미지 삽입"
           className="cursor-pointer flex items-center w-8 h-8 relative hover:dark:bg-zinc-800 hover:bg-slate-200"
         >
           <svg
@@ -651,13 +646,14 @@ const ToolBar: NextPage<IToolBar> = (props) => {
           <input
             {...register("image")}
             id="image"
+            aria-label="이미지 삽입"
             type="file"
             className="hidden"
             accept="image/*"
           />
         </label>
         <label
-          htmlFor="video"
+          htmlFor="video" title="동영상 삽입"
           className="cursor-pointer flex items-center w-8 h-8 relative hover:dark:bg-zinc-800 hover:bg-slate-200"
         >
           <svg
@@ -673,6 +669,7 @@ const ToolBar: NextPage<IToolBar> = (props) => {
           <input
             {...register("video")}
             id="video"
+            aria-label="동영상 삽입"
             type="file"
             className="hidden"
             accept="video/mp4,video/webm,video/quicktime"

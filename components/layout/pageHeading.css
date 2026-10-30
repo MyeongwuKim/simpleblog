@@ -1,0 +1,11 @@
+.listing-page { width: min(100%, 840px); margin-inline: auto; min-width: 0; }
+.listing-page-heading { margin-bottom: 30px; }
+.listing-title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.listing-title-row h1 { min-width: 0; font-size: 22px; font-weight: 600; line-height: 1.5; letter-spacing: -.5px; overflow-wrap: anywhere; }
+.listing-heading-meta { flex-shrink: 0; font-size: 12px; line-height: 1.8; color: var(--color-text3); }
+.listing-page-heading > p { margin-top: 7px; font-size: 13px; line-height: 1.8; color: var(--color-text3); overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .listing-page-heading { margin-bottom: 24px; }
+  .listing-title-row h1 { font-size: 20px; }
+  .listing-heading-meta { font-size: 11px; }
+}

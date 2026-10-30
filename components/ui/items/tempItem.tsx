@@ -10,8 +10,16 @@ import {
 } from "@tanstack/react-query";
 import { useUI } from "@/components/providers/uiProvider";
 import { useCallback } from "react";
+import { FiTrash2 } from "react-icons/fi";
+import "./tempItem.css";
 
-export default function TempItem({ preview, title, updatedAt, id }: Post) {
+/** 임시글의 제목·요약·최종 수정일을 표시한다. 삭제는 기존 확인창을 통과한 경우에만 요청한다. */
+export default function TempItem({
+  preview,
+  title,
+  updatedAt,
+  id,
+}: Pick<Post, "preview" | "title" | "updatedAt" | "id">) {
   const queryClient = useQueryClient();
   const { openToast, openModal } = useUI();
   const { mutate } = useMutation<QueryResponse<Post>, Error>({
@@ -48,6 +56,7 @@ export default function TempItem({ preview, title, updatedAt, id }: Post) {
     },
     onError: (error) => openToast(true, error.message, 1),
   });
+  /** 삭제 확인창에서 확인을 선택한 경우 현재 임시글 삭제를 mutation에 요청한다. */
   const deleteTempPost = useCallback(async () => {
     const result = await openModal("CONFIRM", {
       title: "임시글 삭제",
@@ -57,24 +66,22 @@ export default function TempItem({ preview, title, updatedAt, id }: Post) {
     if (result) mutate();
   }, [mutate, openModal]);
   return (
-    <div className="w-full h-full  flex flex-col py-4 gap-4 border-b border-border1">
-      <Link href={`/write?id=${id}`}>
-        <h3 className="text-text1 font-bold text-2xl">{title}</h3>
+    <article className="draft-item">
+      <Link href={`/write?id=${id}`} className="draft-content">
+        <h2>{title.trim() || "제목 없는 글"}</h2>
+        {preview?.trim() && <p>{preview}</p>}
       </Link>
-      <Link href={`/write?id=${id}`}>
-        <p className="line-clamp-3 text-text2 leading-[1.5em]">{preview}</p>
-      </Link>
-      <div className="text-text3 flex justify-between">
-        <span>{formatRelativeTime(updatedAt)}</span>
-        <div className={`w-auto h-[40px] `}>
-          <LabelButton
-            color="cyan"
-            className="underline"
-            innerItem="삭제"
-            onClickEvt={deleteTempPost}
-          />
-        </div>
+      <div className="draft-meta">
+        <time dateTime={new Date(updatedAt).toISOString()}>
+          마지막 수정 · {formatRelativeTime(updatedAt)}
+        </time>
+        <LabelButton
+          color="gray"
+          className="draft-delete"
+          innerItem={<><FiTrash2 aria-hidden="true" />삭제</>}
+          onClickEvt={deleteTempPost}
+        />
       </div>
-    </div>
+    </article>
   );
 }

@@ -276,16 +276,16 @@ export default function CollectionsBody({ collectionId }: CollectionBodyProps) {
 
   return (
     <div className="flex flex-col items-stretch w-full gap-4 mt-4">
-      <InputField
+      {isModify ? <InputField
         ref={inputRef}
         size="lg"
         type="text"
         readOnly={!isModify}
         onChange={(e) => setCollectionTitle(e.target.value)}
-        defaultValue={collectionTitle}
+        value={collectionTitle}
         className={`w-full h-20 ${!isModify && "pointer-events-none"}`}
-      />
-      <div className="flex justify-end h-[40px]">
+      /> : <h1 className="collection-detail-title">{collectionTitle}</h1>}
+      <div className={session ? "flex justify-end h-[40px]" : "hidden"}>
         {session &&
           (isModify ? (
             <DefButton
@@ -319,7 +319,7 @@ export default function CollectionsBody({ collectionId }: CollectionBodyProps) {
             items={items.map((i) => i.id)}
             strategy={verticalListSortingStrategy}
           >
-            <div className="flex flex-col gap-16">
+            <div className="post-list">
               {items.map((item, i) => (
                 <CollectionDetailItem
                   key={item.id}

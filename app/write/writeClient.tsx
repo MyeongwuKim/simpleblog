@@ -6,9 +6,8 @@ import {
   useEffect,
   useReducer,
   useRef,
-  useState,
 } from "react";
-import DefButton from "@/components/ui/buttons/defButton";
+import WriteWorkspace from "@/components/write/workspace";
 import { useUI } from "@/components/providers/uiProvider";
 import {
   InfiniteData,
@@ -16,7 +15,6 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import Slugger from "github-slugger";
 import { Collection, Image, Post, Tag, Video } from "@prisma/client";
@@ -79,15 +77,6 @@ const toPostType = (
 
 const WriteContext = createContext<ContextType | undefined>(undefined);
 
-const Editor = dynamic(() => import("@/components/write/editor"), {
-  ssr: false,
-  loading: () => null,
-});
-const Preview = dynamic(() => import("@/components/write/preview"), {
-  ssr: false,
-  loading: () => null,
-});
-
 export default function WriteClient({ postId }: { postId: string }) {
   const isValidPostId = typeof postId === "string" && postId.length > 0;
   const queryClient = useQueryClient();
@@ -96,8 +85,6 @@ export default function WriteClient({ postId }: { postId: string }) {
   const previewRef = useRef<HTMLDivElement>(null);
   const { openToast, openModal } = useUI();
   const editorScrollRef = useRef<HTMLDivElement | null>(null);
-  const [editorReady, setEditorReady] = useState(false);
-  const [previewReady, setPreviewReady] = useState(false);
 
   const { data: result } = useQuery<
     QueryResponse<
@@ -601,80 +588,17 @@ export default function WriteClient({ postId }: { postId: string }) {
 
   return (
     <WriteContext.Provider value={{ state, dispatch }}>
-      <div id="write" className="w-full h-full bg-gray-100 dark:bg-[#0c0c0c]">
-        <div className="relative w-full flex gap-8 h-full ">
-          <div
-            id="editorContainer"
-            className={`flex w-full flex-col h-full relative transition-opacity duration-500 ${
-              editorReady ? "opacity-100" : "opacity-0"
-            }`}
-          >
-            <Editor
-              content={state.content}
-              onChange={handleChange}
-              onReady={() => setEditorReady(true)}
-              scrollRef={editorScrollRef}
-            />
-            <div
-              id="editor_footer"
-              className="h-[60px] relative flex items-center justify-between
-              px-4 
-              w-full shadow-[0px_0px_8px_rgba(0,0,0,0.1)] bg-bg-page1"
-            >
-              <div className="h-[45px] w-auto">
-                <DefButton
-                  className=" text-text1"
-                  btnColor="black"
-                  innerItem={"나가기"}
-                  onClickEvt={() => router.back()}
-                />
-              </div>
-              <div className="h-[45px]  w-auto flex gap-4">
-                <div
-                  className={`w-[110px]  ${
-                    isValidPostId && !result?.data.isTemp && "invisible"
-                  }`}
-                >
-                  <DefButton
-                    className="hover:bg-bg-page3 text-cyan-500"
-                    btnColor="black"
-                    innerItem={"임시저장"}
-                    onClickEvt={() => onMutatProcess(2)}
-                  />
-                </div>
-                <div className="w-[110px]">
-                  <DefButton
-                    className="  text-button1"
-                    btnColor="cyan"
-                    innerItem={
-                      isValidPostId && !result?.data.isTemp
-                        ? "수정하기"
-                        : "작성하기"
-                    }
-                    onClickEvt={async () => onMutatProcess(1)}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-          <div
-            id="previewWrapper"
-            className={`w-full h-full justify-center items-center max-md:hidden transition-opacity duration-700 ${
-              previewReady ? "opacity-100" : "opacity-0"
-            }`}
-          >
-            <div
-              id="previewContainer"
-              className={`w-full h-full bg-transparent`}
-            >
-              <Preview
-                containerRef={previewRef}
-                onReady={() => setPreviewReady(true)}
-              />
-            </div>
-          </div>
-        </div>
-      </div>
+      <WriteWorkspace
+        content={state.content}
+        onChange={handleChange}
+        editorScrollRef={editorScrollRef}
+        previewRef={previewRef}
+        isPublished={isValidPostId && !!result && !result.data.isTemp}
+        isSaving={writeMutate.isPending || updateMuate.isPending}
+        onExit={() => router.back()}
+        onSaveDraft={() => onMutatProcess(2)}
+        onPublish={() => onMutatProcess(1)}
+      />
     </WriteContext.Provider>
   );
 }

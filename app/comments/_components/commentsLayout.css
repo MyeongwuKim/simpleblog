@@ -1,0 +1,15 @@
+.guestbook-form { display: flex; flex-direction: column; gap: 18px; margin-bottom: 12px; padding-bottom: 28px; border-bottom: 1px solid var(--color-border1); }
+.guestbook-form label { display: grid; gap: 8px; color: var(--color-text2); font-size: 13px; }
+.guestbook-name { width: 100%; max-width: 320px; }
+.guestbook-form textarea { min-height: 130px; height: auto; padding: 12px; font: inherit; resize: vertical; }
+.guestbook-actions { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.guestbook-submit { width: 112px; height: 42px; flex-shrink: 0; }
+.guestbook-submit button { font-size: 13px; font-weight: 500; border-radius: 5px; padding: 10px 16px; }
+@media (max-width: 600px) {
+  .guestbook-form input, .guestbook-form textarea { font-size: 16px; }
+  .guestbook-actions { flex-direction: column; align-items: stretch; }
+  .guestbook-submit { align-self: flex-end; height: 44px; }
+}
+@media (max-width: 359px) {
+  .guestbook-captcha { width: 260px; transform: scale(.85); transform-origin: top left; margin-bottom: -12px; }
+}

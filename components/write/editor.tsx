@@ -3,18 +3,18 @@ import ToolBar from "./toolbar";
 import TagInput from "../ui/input/tagInput";
 import { useWrite } from "@/app/write/writeClient";
 import useCodeMirror from "@/app/lib/use-codemirror";
+import { TextAreaField } from "../ui/input/textAreaField";
 
 interface EditorProps {
   content: string;
   onChange: (content: string) => void;
-  onReady?: () => void;
   scrollRef: React.RefObject<HTMLDivElement | null>;
 }
 
+/** 제목·태그·서식 도구와 본문 입력을 하나의 스크롤 영역에 배치하고 작성 Context에 변경을 반영한다. */
 const Editor: React.FC<EditorProps> = ({
   content,
   onChange,
-  onReady,
   scrollRef,
 }) => {
   const { dispatch, state } = useWrite();
@@ -45,21 +45,15 @@ const Editor: React.FC<EditorProps> = ({
     current!.style.height = current!.scrollHeight + "px";
   }, [state.title]);
 
-  useEffect(() => {
-    if (editorView) {
-      onReady?.();
-    }
-  }, [editorView, onReady]);
-
   return (
-    <div className="h-[calc(100%-60px)]  relative w-full bg-bg-page2 dark:shadow-black shadow-md">
-      <div className="flex flex-col flex-auto relative  h-[calc(100%-0px)] gap-2">
-        <div className="w-full h-auto pt-8 px-8">
+    <div ref={scrollRef} className="write-editor-scroll">
+      <div className="write-editor-document">
+        <div className="write-editor-heading">
           <div className="w-full h-auto ">
-            <textarea
+            <TextAreaField
               style={{ lineHeight: "1.5" }}
               spellCheck={false}
-              tabIndex={1}
+              aria-label="글 제목"
               ref={(element) => {
                 titleArea.current = element;
               }}
@@ -67,16 +61,14 @@ const Editor: React.FC<EditorProps> = ({
               value={state.title}
               onChange={onTitleChange}
               placeholder="제목"
-              className={`placeholder-text3 placeholder:font-semibold relative w-full max-h-[100%] overflow-auto
-          font-bold text-4xl border-none min-h-[66px] resize-none bg-[rgba(0,0,0,0)] outline-none text-text1
-             focus:ring-0`}
+              className="write-title"
             />
             <div
               id="title-bar"
-              className=" bg-text2 w-[4rem] h-[6px] mb-4 rounded-xl relative mt-4"
+              className="write-title-divider"
             ></div>
           </div>
-          <div id="tag-area" className="relative w-full flex flex-col z-[51]">
+          <div id="tag-area" className="relative w-full flex flex-col z-10">
             <TagInput
               className="w-full h-full flex flex-wrap gap-2 flex-grow"
               tags={state.tag}
@@ -90,23 +82,22 @@ const Editor: React.FC<EditorProps> = ({
               }
             />
           </div>
-          <div className="w-full min-h-[60px]">
+          <div className="write-toolbar-wrap">
             {editorView && <ToolBar editorView={editorView} theme={"light"} />}
           </div>
         </div>
 
         <div
-          ref={scrollRef}
           onClick={() => {
             editorView?.focus();
           }}
-          className="cursor-text  h-full overflow-auto px-8"
+          className="write-editor-content"
         >
           <div>
             <div id="editor-wrapper" className="relative" ref={refContainer}>
               <div
                 id="editor-placeholder"
-                className="h-full flex items-center left-1 absolute z-[50] font-medium text-[20px] text-text3"
+                className="pointer-events-none absolute left-1 top-1 text-text3"
               >
                 <span
                   className={`${

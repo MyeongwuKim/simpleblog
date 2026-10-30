@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import "./globals.css";
+import "./focus.css";
 import { pretendard, jetbrainsMono } from "./fonts";
 
 import MainLayout from "@/components/layout/mainLayout";
@@ -56,7 +57,7 @@ export default function RootLayout({
         <link rel="apple-touch-icon" href="/favicon-180x180.png" />
       </head>
 
-      <body suppressHydrationWarning className={`ease-linear w-full h-full bg-bg-page2 }`}>
+      <body suppressHydrationWarning className="w-full min-h-full bg-bg-page2">
         <MyProvider>
           <UmamiScript />
           <HeaderVisibilityProvider>

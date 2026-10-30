@@ -1,43 +1,18 @@
 import Link from "next/link";
-import { FaArrowAltCircleLeft, FaArrowAltCircleRight } from "react-icons/fa";
+import { FiArrowLeft, FiArrowRight } from "react-icons/fi";
 
 type FooterItemType = {
   dir: number;
   title: string | null;
   slug: string;
 };
+
+/** 이전·다음 글의 방향과 제목을 표시한다. 모바일에서도 제목을 두 줄까지 읽을 수 있도록 여유를 둔다. */
 export default function FooterItem({ dir, title, slug }: FooterItemType) {
   return (
-    <Link
-      href={`/post/${slug}`}
-      className={`w-full h-[64px] cursor-pointer bg-background5 rounded-md flex px-4 py-1.5 i
-      tems-center justify-center ${
-        dir ? "right-moveBox flex-row-reverse" : "left-moveBox"
-      }`}
-    >
-      <div
-        className={`w-auto h-auto flex items-center ${dir ? "pl-4" : "pr-4"}`}
-      >
-        {dir ? (
-          <FaArrowAltCircleRight className="w-8 h-8 text-text4" />
-        ) : (
-          <FaArrowAltCircleLeft className="w-8 h-8 text-text4" />
-        )}
-      </div>
-      <div className="w-full h-full">
-        <div
-          className={`text-text3 text-sm ${dir ? "text-right" : "text-left"}`}
-        >
-          {dir ? "다음 포스트" : "이전 포스트"}
-        </div>
-        <h3
-          className={`text-text-2 line-clamp-1 font-bold ${
-            dir ? "text-right" : "text-left"
-          }`}
-        >
-          {title}
-        </h3>
-      </div>
+    <Link href={`/post/${slug}`} className={`post-nav-link ${dir ? "next" : ""}`}>
+      <span>{dir ? <>다음 글 <FiArrowRight aria-hidden="true" /></> : <><FiArrowLeft aria-hidden="true" /> 이전 글</>}</span>
+      <h3>{title}</h3>
     </Link>
   );
 }

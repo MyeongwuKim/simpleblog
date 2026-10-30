@@ -3,7 +3,6 @@ import { formatRelativeTime, getDeliveryDomain } from "@/app/hooks/useUtil";
 import Image from "next/image";
 import Link from "next/link";
 import React from "react";
-import { MdImageNotSupported } from "react-icons/md";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
@@ -13,6 +12,7 @@ interface DetailItemProps {
   detailData: CollectionItemType;
   id: string;
 }
+/** 컬렉션의 글과 순서를 표시한다. 편집 모드에서만 드래그 이벤트를 연결하고 글 이동을 잠근다. */
 function CollectionDetailItem({
   isModify,
   detailData,
@@ -37,58 +37,19 @@ function CollectionDetailItem({
       {...(isModify ? listeners : {})}
       className={isModify ? "cursor-grab" : ""}
     >
-      <article
-        className={`
-          flex flex-col gap-3
-          sm:flex-row sm:gap-5
-          ${isModify && "pointer-events-none select-none"}
-        `}
-      >
-        {/* 미디어 영역 */}
-        <Link
-          href={`/post/${detailData.slug}`}
-          className={`
-            relative overflow-hidden bg-background2
-            w-full aspect-[16/9]
-            sm:w-[192px] sm:aspect-[4/3]
-            shrink-0 rounded-md
-            ${!hasThumb && "max-sm:hidden"}
-          `}
-        >
-          {hasThumb ? (
-            <Image
-              fill
-              src={getDeliveryDomain(detailData.thumbnail!, "thumbnail")}
-              alt="thumb"
-              sizes="(max-width: 768px) 100vw, 192px"
-              className="object-cover"
-            />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center text-text3">
-              <MdImageNotSupported className="h-14 w-14" />
-            </div>
-          )}
-        </Link>
-
-        {/* 텍스트 */}
-        <div className="flex flex-col gap-2">
-          <h2 className="text-xl font-bold text-text2">
-            <span className="after:content-['.']  mr-2">{order + 1}</span>
-            <Link className="hover:underline" href={`/post/${detailData.slug}`}>
-              {detailData.title}
-            </Link>
+      <article className={`post-list-item ${isModify ? "pointer-events-none select-none" : ""}`}>
+        <div className="post-list-copy">
+          <h2>
+            <span className="collection-post-order">{order + 1}.</span>
+            <Link href={`/post/${detailData.slug}`}>{detailData.title}</Link>
           </h2>
-
-          {detailData.preview && (
-            <p className="line-clamp-2 text-text2 leading-[1.5em]">
-              {detailData.preview}
-            </p>
-          )}
-
-          <div className="text-text3 text-sm mt-auto">
-            {formatRelativeTime(detailData.createdAt)}
-          </div>
+          {detailData.preview && <p>{detailData.preview}</p>}
+          <time dateTime={new Date(detailData.createdAt).toISOString()}>{formatRelativeTime(detailData.createdAt)}</time>
         </div>
+        {hasThumb && <Link href={`/post/${detailData.slug}`} className="post-list-thumbnail" aria-label={detailData.title}>
+          <Image fill src={getDeliveryDomain(detailData.thumbnail!, "thumbnail")} alt=""
+            sizes="(max-width: 600px) 84px, 136px" className="object-cover" />
+        </Link>}
       </article>
     </div>
   );

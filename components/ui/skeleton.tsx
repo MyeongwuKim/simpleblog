@@ -6,6 +6,26 @@ export function Skeleton({ className = "", rounded = "rounded-md" }) {
     <div className={`animate-pulse bg-background4 ${rounded} ${className}`} />
   );
 }
+
+/** 글·컬렉션 목록을 조회하는 동안 텍스트와 우측 썸네일의 공간을 확보한다. */
+export function PostListSkeleton() {
+  return (
+    <div className="post-list-item" aria-hidden="true">
+      <div className="post-list-copy space-y-4">
+        <Skeleton className="h-5 w-3/4" />
+        <Skeleton className="h-3 w-full" />
+        <Skeleton className="h-3 w-2/3" />
+        <Skeleton className="h-3 w-20" />
+      </div>
+      <Skeleton className="post-list-thumbnail" rounded="rounded-sm" />
+    </div>
+  );
+}
+
+/** 컬렉션 목록을 불러오는 동안 실제 카드의 표지와 제목 영역을 유지한다. */
+export function CollectionCardSkeleton() {
+  return <div className="collection-card" aria-hidden="true"><Skeleton className="collection-cover" rounded="rounded-md" /><Skeleton className="h-5 w-3/4 mt-4" /><Skeleton className="h-3 w-1/2 mt-3" /></div>;
+}
 export function CardItemSkeleton() {
   return (
     <Card
@@ -93,6 +113,14 @@ export default function PostSkeleton() {
       </div>
     </div>
   );
+}
+
+/** 임시글 목록에서 제목·요약·수정일·삭제 동작의 공간을 확보한다. */
+export function DraftItemSkeleton() {
+  return <div className="draft-item" aria-hidden="true">
+    <div className="space-y-3"><Skeleton className="h-5 w-2/3" /><Skeleton className="h-3 w-full" /></div>
+    <div className="draft-meta"><Skeleton className="h-3 w-32" /><Skeleton className="h-9 w-16" /></div>
+  </div>;
 }
 
 export const TempItemSkeleton = () => {

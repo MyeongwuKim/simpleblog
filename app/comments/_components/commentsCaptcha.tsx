@@ -12,7 +12,7 @@ export default function CommentsCaptcha({
   return (
     <ReCAPTCHA
       key={captchaKey}
-      className="max-[500px]:scale-90 origin-top-right"
+      className="guestbook-captcha"
       sitekey={process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY!}
       onChange={onTokenChange}
     />

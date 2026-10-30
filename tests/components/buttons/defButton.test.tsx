@@ -17,6 +17,20 @@ describe("DefButton Test", () => {
     expect(fn).toHaveBeenCalled();
   });
 
+  test("처리 중에는 기존 내용의 자리를 남기고 중복 클릭을 막는다", () => {
+    const onClickEvt = jest.fn();
+    const { rerender } = render(<DefButton innerItem="저장" isLoading loadingLabel="소개 저장 중" onClickEvt={onClickEvt} />);
+    const button = screen.getByRole("button", { name: "소개 저장 중" });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByText("저장")).toBeInTheDocument();
+    fireEvent.click(button);
+    expect(onClickEvt).not.toHaveBeenCalled();
+
+    rerender(<DefButton innerItem="저장" isLoading={false} onClickEvt={onClickEvt} />);
+    expect(screen.getByRole("button", { name: "저장" })).toBeEnabled();
+  });
+
   test("FlowBite outline이 적용된다", () => {
     render(<DefButton innerItem="btn" outline />);
     const button = screen.getByRole("button");
@@ -24,11 +38,12 @@ describe("DefButton Test", () => {
     expect(button.className).toMatch(/outline|border/);
   });
 
-  test("FlowBite color가 적용된다", () => {
+  test("기본 강조 버튼에 블로그의 중립 색상을 적용한다", () => {
     render(<DefButton innerItem="btn" btnColor="cyan" />);
     const button = screen.getByRole("button");
 
-    expect(button.className).toMatch(/cyan|bg-cyan|text-cyan/);
+    expect(button.className).toContain("bg-text1");
+    expect(button.className).toContain("text-bg-page2");
   });
 
   test("Tailwind className이 합쳐져야 한다", () => {

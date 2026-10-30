@@ -6,7 +6,7 @@ export default {
 
   moduleNameMapper: {
     "^@/(.*)$": "<rootDir>/$1", // 핵심!
-    "^.+\\.(css|scss|sass)$": "identity-obj-proxy",
+    "^.+\\.(css|scss|sass)$": "<rootDir>/tests/mocks/styleMock.ts",
   },
 
   setupFilesAfterEnv: ["<rootDir>/tests/setupTests.ts"],

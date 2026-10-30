@@ -38,12 +38,12 @@ const TagItem = (props: AnyTagItemProps) => {
           color: {
             gray:
               props.mode === "check" && props.isChecked
-                ? "bg-gray-100 text-gray-800"
-                : "bg-gray-100 text-gray-800 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600",
+                ? "bg-background2 text-text2"
+                : "bg-background2 text-text2 hover:bg-background3",
             cyan:
               props.mode === "check" && props.isChecked
-                ? "bg-cyan-100 text-cyan-800"
-                : "bg-cyan-100 text-cyan-800 hover:bg-cyan-200 dark:bg-cyan-200 dark:text-cyan-900 dark:hover:bg-cyan-300",
+                ? "bg-background3 text-text1"
+                : "bg-background3 text-text1 hover:bg-background2",
           },
         },
       }}

@@ -1,9 +1,7 @@
 "use client";
 
 import ReactMD from "@/components/write/reactMD";
-import LabelButton from "../buttons/labelButton";
 
-import { FaUser } from "react-icons/fa6";
 import { Comment } from "@prisma/client";
 import { formatRelativeTime } from "@/app/hooks/useUtil";
 import { useUI } from "@/components/providers/uiProvider";
@@ -15,6 +13,7 @@ import {
 } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 
+/** 이름·작성일·방명록 본문을 표시한다. 로그인한 작성자에게만 기존 확인 절차를 거치는 삭제 버튼을 표시한다. */
 function CommentItem({ content, createdAt, id, name, isMe }: Comment) {
   const { openModal, openToast } = useUI();
   const { data: session } = useSession();
@@ -65,41 +64,16 @@ function CommentItem({ content, createdAt, id, name, isMe }: Comment) {
     }
   };
   return (
-    <>
-      <div className="w-full h-[54px] flex justify-between">
-        <div className="flex">
-          <div className="rounded-full h-12 w-12 bg-text3  mr-4 flex items-center justify-center">
-            <FaUser className="w-8 h-8 text-text2" />
-          </div>
-          <div className="flex flex-col">
-            <span className="text-text1">
-              {!isMe ? (
-                name
-              ) : (
-                <span className="text-cyan-400 font-bold">
-                  {session ? "나" : "블로그주인"}
-                </span>
-              )}
-            </span>
-            <span className="text-text3">{formatRelativeTime(createdAt)}</span>
-          </div>
+    <article className="comment-item">
+      <div className="comment-heading">
+        <div className="comment-author">
+          {isMe ? (session ? "나" : "블로그주인") : name}
+          <time className="comment-date" dateTime={new Date(createdAt).toISOString()}>{formatRelativeTime(createdAt)}</time>
         </div>
-        {session && (
-          <div className={`w-auto h-[40px] `}>
-            <LabelButton
-              color="cyan"
-              className="underline"
-              innerItem="삭제"
-              onClickEvt={deleteCommentItem}
-            />
-          </div>
-        )}
+        {session && <button type="button" className="comment-delete" onClick={deleteCommentItem}>삭제</button>}
       </div>
-      <div className="mt-8 w-full break-all">
-        <ReactMD doc={content} />
-      </div>
-      <div className="border-border1 border-b-[1px] mt-8"></div>
-    </>
+      <div className="comment-content"><ReactMD doc={content} /></div>
+    </article>
   );
 }
 

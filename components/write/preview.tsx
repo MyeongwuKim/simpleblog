@@ -2,28 +2,21 @@ import React from "react";
 import ReactMD from "./reactMD";
 import { useWrite } from "@/app/write/writeClient";
 
-function Preview({
-  containerRef,
-  onReady,
-}: {
+/** 작성 상태를 마크다운으로 표시한다. 스크롤 컨테이너는 부모의 본문 동기화에 연결한다. */
+function Preview({ containerRef }: {
   containerRef?: React.RefObject<HTMLDivElement | null>;
-  onReady?: () => void;
 }) {
   const { state } = useWrite();
-
-  React.useEffect(() => {
-    onReady?.();
-  }, [onReady]);
 
   return (
     <div
       ref={containerRef}
-      className=" w-full overflow-auto flex flex-col h-[calc(100%-0px)] pt-8 px-8"
+      className="write-preview-scroll"
     >
       <h1
         id="preview-title"
         style={{ lineHeight: "1.5" }}
-        className="font-bold text-4xl select-none relative h-auto break-words whitespace-pre-line"
+        className="write-preview-title"
       >
         {state.title}
       </h1>

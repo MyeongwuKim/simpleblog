@@ -1,0 +1,4 @@
+.def-button-loading { position: absolute; inset: 0; display: grid; place-items: center; }
+.def-button-loading svg { width: 16px; height: 16px; animation: def-button-spin 1s linear infinite; }
+@keyframes def-button-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .def-button-loading svg { animation: none; } }
