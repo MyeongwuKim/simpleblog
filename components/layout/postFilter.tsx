@@ -1,7 +1,6 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Tag } from "@prisma/client";
 import { Skeleton } from "../ui/skeleton";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { fetchTagList } from "@/app/lib/fetchers/tag";
@@ -12,7 +11,7 @@ export default function Postfilter() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const selectedTag = searchParams.get("tag");
-  const { isLoading, data: tagResult } = useQuery<QueryResponse<(Tag & { _count: { posts: number } })[]>>({
+  const { isLoading, data: tagResult } = useQuery({
     queryKey: ["tag"],
     queryFn: fetchTagList,
   });

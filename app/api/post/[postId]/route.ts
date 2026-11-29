@@ -1,4 +1,5 @@
 import { db } from "@/app/lib/db";
+import { getPostDetail } from "@/app/lib/server/postDetail";
 import { CollectionItem, Image, Prisma, Tag } from "@prisma/client";
 import { NextResponse, NextRequest } from "next/server";
 import { ObjectId } from "mongodb";
@@ -149,45 +150,14 @@ export const GET = async (
   }
 
   try {
-    const postData = await db.post.findUnique({
-      where: { id: postId },
-      select: {
-        id: true,
-        title: true,
-        content: true,
-        isTemp: true,
-        thumbnail: true,
-        createdAt: true,
-        slug: true,
-        images: true,
-        collectionId: true,
-        collection: {
-          select: { id: true, slug: true },
-        },
-        tag: {
-          select: { body: true },
-        },
-      },
-    });
+    const postData = await getPostDetail(postId);
     if (!postData) {
       return NextResponse.json(
         { ok: false, data: null, error: "존재하지 않는 글입니다" },
         { status: 404 }
       );
     }
-    let thumbData = null;
-    if (postData.thumbnail) {
-      thumbData = await db.image.findUnique({
-        where: {
-          imageId: postData.thumbnail,
-        },
-        select: {
-          width: true,
-          height: true,
-        },
-      });
-    }
-    return NextResponse.json({ ok: true, data: { ...postData, thumbData } });
+    return NextResponse.json({ ok: true, data: postData });
   } catch {
     return NextResponse.json(
       { ok: false, error: "Server error" },

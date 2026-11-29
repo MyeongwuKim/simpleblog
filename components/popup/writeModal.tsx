@@ -7,7 +7,7 @@ import {
   getDeliveryDomain,
   timeStamp,
 } from "@/app/hooks/useUtil";
-import { Collection, Image as ImageType } from "@prisma/client";
+import { Image as ImageType } from "@prisma/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import DefButton from "../ui/buttons/defButton";
 import UploadButton from "../ui/buttons/uploadButton";
@@ -15,7 +15,8 @@ import Image from "next/image";
 import { Card } from "flowbite-react";
 import { LuFolders } from "react-icons/lu";
 import InputField from "../ui/input/inputField";
-import { fetchAllCollections } from "@/app/lib/fetchers/collections";
+import { fetchAllCollections, type CollectionOption } from "@/app/lib/fetchers/collections";
+import type { FetchSuccess } from "@/app/lib/fetchers/types";
 import LabelButton from "../ui/buttons/labelButton";
 import { IoMdSettings } from "react-icons/io";
 import type { ModalComponentProps } from "./modalRegistry";
@@ -353,7 +354,6 @@ interface CollectionModalProps {
   defaultValue: string | null;
 }
 
-type CollectionListItem = Pick<Collection, "id" | "slug"> & { updatedAt: string };
 const collectionListKey = ["collections", "all"] as const;
 
 /** 글에 연결할 컬렉션을 고르고, 새 컬렉션은 저장이 확인되면 선택한다. */
@@ -365,17 +365,17 @@ function CollectionModal({ onClose, defaultValue }: CollectionModalProps) {
   const [selectedCollection, setSelectedCollection] = useState<string | null>(
     defaultValue
   );
-  const { data: collectionList } = useQuery<QueryResponse<CollectionListItem[]>>({
+  const { data: collectionList } = useQuery({
     queryKey: collectionListKey,
     queryFn: () => fetchAllCollections("all"),
   });
   const { mutate, isPending } = useMutation<
-    QueryResponse<CollectionListItem>,
+    FetchSuccess<CollectionOption>,
     Error,
     string
   >({
     mutationFn: async (slug) => {
-      const cached = queryClient.getQueryData<QueryResponse<CollectionListItem[]>>(
+      const cached = queryClient.getQueryData<FetchSuccess<CollectionOption[]>>(
         collectionListKey
       );
       if (
@@ -396,11 +396,10 @@ function CollectionModal({ onClose, defaultValue }: CollectionModalProps) {
       return result;
     },
     onSuccess: ({ data }) => {
-      queryClient.setQueryData<QueryResponse<CollectionListItem[]>>(
+      queryClient.setQueryData<FetchSuccess<CollectionOption[]>>(
         collectionListKey,
         (current) => ({
           ok: true,
-          error: "",
           data: [
             ...(current?.data ?? []).filter((item) => item.id !== data.id),
             data,

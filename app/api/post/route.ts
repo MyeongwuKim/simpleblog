@@ -1,86 +1,18 @@
 import { db } from "@/app/lib/db";
+import { getFirstPostsPage, getPostsPage } from "@/app/lib/server/postList";
 import { NextRequest, NextResponse } from "next/server";
-import { revalidateTag, unstable_cache } from "next/cache";
+import { revalidateTag } from "next/cache";
 import { CollectionItem, Image, Prisma } from "@prisma/client";
-
-// 1) 공통 RAW 쿼리 (id 기준으로 단순·안전 페이징)
-async function getPostsPageRaw(args: {
-  cursor?: string;
-  tag?: string;
-  datetype?: "week" | "month" | "year" | "all";
-  type?: string;
-}) {
-  const { cursor, tag, datetype } = args;
-
-  // 날짜 필터
-  let dateCondition = {};
-  if (datetype === "week")
-    dateCondition = { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) };
-  if (datetype === "month")
-    dateCondition = { gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) };
-  if (datetype === "year")
-    dateCondition = { gte: new Date(Date.now() - 365 * 24 * 60 * 60 * 1000) };
-
-  const take = 12;
-
-  const data = await db.post.findMany({
-    where: {
-      isTemp: { equals: false },
-      ...(tag !== "all" ? { tag: { some: { body: tag } } } : {}),
-      ...(datetype && datetype !== "all" ? { createdAt: dateCondition } : {}),
-    },
-    // ✅ 페이징은 정렬 필드와 커서 필드가 같아야 안정적 → id 기준으로 통일
-    orderBy: { createdAt: "desc" },
-    take,
-    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-    select: {
-      createdAt: true,
-      thumbnail: true,
-      id: true,
-      slug: true,
-      preview: true,
-      title: true,
-      images: true,
-    },
-  });
-
-  const nextCursor = data.length === take ? data[data.length - 1].id : null;
-
-  return { ok: true as const, data, nextCursor };
-}
-
-// 2) 캐시 팩토리 함수
-function getPostsPageCached(
-  tag: string,
-  datetype: "week" | "month" | "year" | "all"
-) {
-  return unstable_cache(
-    async () => {
-      return getPostsPageRaw({ tag, datetype, cursor: undefined });
-    },
-    ["posts:v1", tag, datetype], // ✅ 고정 배열, 조합별로 분리
-    { revalidate: 300, tags: ["posts"] }
-  )(); // 즉시 실행
-}
 
 export async function GET(req: NextRequest) {
   try {
     const cursor = req.nextUrl.searchParams.get("cursor") ?? undefined;
     const tag = req.nextUrl.searchParams.get("tag") ?? "all";
+    const datetype = req.nextUrl.searchParams.get("datetype") ?? "all";
 
-    const datetype =
-      (req.nextUrl.searchParams.get("datetype") as
-        | "week"
-        | "month"
-        | "year"
-        | "all") ?? "all";
-
-    let page;
-    if (cursor) {
-      page = await getPostsPageRaw({ cursor, tag, datetype });
-    } else {
-      page = await getPostsPageCached(tag, datetype);
-    }
+    const page = cursor
+      ? await getPostsPage({ cursor, tag, datetype })
+      : await getFirstPostsPage(tag, datetype);
 
     return NextResponse.json(page);
   } catch (e) {
@@ -134,10 +66,6 @@ async function createUniqueSlugOutsideTx(base: string) {
     slug = `${base}-${Math.random().toString(36).slice(2, 9)}`;
   }
 }
-
-/* ================== GET (그대로 유지) ================== */
-// ⬇️ GET 부분은 이미 충분히 최적화되어 있어서 변경 없음
-// (네가 올린 코드 그대로 써도 됨)
 
 /* ================== collection sync ================== */
 

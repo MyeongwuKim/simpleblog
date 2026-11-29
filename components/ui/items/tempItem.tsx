@@ -1,5 +1,6 @@
 "use client";
 import { Post } from "@prisma/client";
+import type { DraftPostData } from "@/app/lib/fetchers/post";
 import LabelButton from "../buttons/labelButton";
 import { formatRelativeTime } from "@/app/hooks/useUtil";
 import Link from "next/link";
@@ -19,7 +20,7 @@ export default function TempItem({
   title,
   updatedAt,
   id,
-}: Pick<Post, "preview" | "title" | "updatedAt" | "id">) {
+}: DraftPostData) {
   const queryClient = useQueryClient();
   const { openToast, openModal } = useUI();
   const { mutate } = useMutation<QueryResponse<Post>, Error>({
@@ -34,12 +35,7 @@ export default function TempItem({
       return result;
     },
     onSuccess: () => {
-      queryClient.setQueryData<
-        InfiniteData<{
-          data: Post[];
-          nextCursor?: string;
-        }>
-      >(["temp"], (old) => {
+      queryClient.setQueryData<InfiniteData<InfiniteResponse<DraftPostData>>>(["temp"], (old) => {
         if (!old) return old;
 
         return {

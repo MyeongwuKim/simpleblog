@@ -8,7 +8,7 @@ export type ProfileMutationVariables = Partial<Profile> & {
 };
 
 export function useProfileQuery({ enabled = true }: { enabled?: boolean } = {}) {
-  return useQuery<QueryResponse<Profile>>({
+  return useQuery({
     queryKey: ["profile"],
     queryFn: fetchProfile,
     enabled,

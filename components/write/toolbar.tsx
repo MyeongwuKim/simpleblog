@@ -11,7 +11,7 @@ import {
 } from "@/app/hooks/useUtil";
 import { useUI } from "../providers/uiProvider";
 import { useMutation } from "@tanstack/react-query";
-import { Image } from "@prisma/client";
+import type { PostImageData } from "@/app/lib/fetchers/post";
 import { useWrite } from "@/app/write/writeClient";
 import { useGlobalDragDrop } from "@/app/hooks/useDnD";
 
@@ -31,7 +31,7 @@ const ToolBar: NextPage<IToolBar> = (props) => {
   const imageFile = watch("image");
 
   const imageMutate = useMutation<
-    QueryResponse<Image>,
+    QueryResponse<PostImageData>,
     Error,
     { imageId: string; width?: number; height?: number }
   >({

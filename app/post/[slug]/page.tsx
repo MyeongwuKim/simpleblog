@@ -1,5 +1,6 @@
 import { db } from "@/app/lib/db";
 import { postDetailQuery } from "@/app/lib/queries/post";
+import { getCachedPostDetail } from "@/app/lib/server/postDetail";
 
 import {
   dehydrate,
@@ -23,7 +24,7 @@ export async function generateMetadata({
   const decodedSlug = decodeURIComponent(slug);
 
   const post = await db.post.findUnique({
-    where: { slug: decodedSlug },
+    where: { slug: decodedSlug, isTemp: false },
     select: {
       title: true,
       preview: true,
@@ -71,13 +72,13 @@ export async function generateMetadata({
   };
 }
 
-/** 글 본문은 prefetch하고 컬렉션 연결은 페이지의 Prisma 조회 결과로 전달한다. */
+/** 공개 글의 본문 캐시를 서버 렌더링에 사용하고, 컬렉션 연결은 현재 조회 결과를 전달한다. */
 export default async function Post({ params }: PageProps) {
   const queryClient = new QueryClient();
   const { slug } = await params;
 
   const postData = await db.post.findUnique({
-    where: { slug: decodeURIComponent(slug) },
+    where: { slug: decodeURIComponent(slug), isTemp: false },
     select: {
       id: true,
       slug: true,
@@ -94,7 +95,14 @@ export default async function Post({ params }: PageProps) {
     notFound();
   }
 
-  await queryClient.prefetchQuery(postDetailQuery(postData.id));
+  const detail = await getCachedPostDetail(postData.id);
+  if (!detail || detail.isTemp) {
+    notFound();
+  }
+  queryClient.setQueryData(postDetailQuery(postData.id).queryKey, {
+    ok: true,
+    data: detail,
+  });
 
   const postUrl = `${siteUrl}/post/${encodeURIComponent(postData.slug)}`;
   const thumbnailUrl = postData.thumbnail

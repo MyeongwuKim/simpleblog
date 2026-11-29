@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import PostPage from "@/app/post/[slug]/page";
-import { fetchPostContentByPostId } from "@/app/lib/fetchers/post";
+import { getCachedPostDetail } from "@/app/lib/server/postDetail";
 import PostDetailProvider from "@/components/providers/postDetailProvider";
 
 const mockFindPost = jest.fn();
@@ -13,6 +13,8 @@ jest.mock("@/app/lib/fetchers/post", () => ({
   fetchPostContentByPostId: jest.fn(),
   fetchSiblingPost: async () => ({ ok: true, data: { prev: null, next: null } }),
 }));
+jest.mock("@/app/lib/server/postDetail", () => ({ getCachedPostDetail: jest.fn() }));
+jest.mock("@/components/write/reactMD", () => () => null);
 jest.mock("@/app/post/[slug]/_components/relatedPosts", () => () => null);
 jest.mock("@/components/providers/uiProvider", () => ({ useUI: () => ({}) }));
 jest.mock("next-auth/react", () => ({ useSession: () => ({ data: {} }) }));
@@ -41,17 +43,15 @@ test.each([
       Object.entries({ ...post, collection: current }).filter(([field]) => select[field])
     )
   );
-  jest.mocked(fetchPostContentByPostId).mockResolvedValueOnce({
-    ok: true,
-    data: {
-      ...post,
-      content: "캐시된 글 본문",
-      images: [],
-      tag: [],
-      thumbData: null,
-      collectionId: cached?.id ?? null,
-      collection: cached,
-    },
+  jest.mocked(getCachedPostDetail).mockResolvedValueOnce({
+    ...post,
+    createdAt: post.createdAt.toISOString(),
+    content: "캐시된 글 본문",
+    images: [],
+    tag: [],
+    thumbData: null,
+    collectionId: cached?.id ?? null,
+    collection: cached,
   });
   const client = new QueryClient();
   client.setQueryData(["collections", collection.id], {

@@ -17,15 +17,15 @@ import {
 } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import Slugger from "github-slugger";
-import { Collection, Image, Post, Tag } from "@prisma/client";
-import type { PostDetailData } from "../lib/fetchers/post";
+import { Collection, Post, Tag } from "@prisma/client";
+import type { PostDetailData, PostImageData } from "../lib/fetchers/post";
 import { collectionDetailKey } from "../lib/queries/collections";
 import { postDetailQuery } from "../lib/queries/post";
 
 import { getFormatImagesId } from "../hooks/useUtil";
 import type { WriteModalResult } from "@/redux/reducer/modalReducer";
 
-type PostPayload = PostType & { images: Image[] };
+type PostPayload = PostType & { images: PostImageData[] };
 type Action = { type: "SET_FORM"; payload: Partial<PostPayload> };
 
 const initialState: PostPayload = {
@@ -60,7 +60,7 @@ const toPostType = (data: PostDetailData): PostPayload => {
     tag: data.tag?.length > 0 ? data.tag.map((item) => item.body) : [],
     content: data.content ?? "",
     isTemp: data.isTemp ?? false,
-    preview: data.preview ?? null,
+    preview: null,
     slug: data.slug ?? "",
     thumbnail: data.thumbnail ?? null,
     images: data.images,
@@ -426,7 +426,7 @@ export default function WriteClient({ postId }: { postId: string }) {
     },
     onSuccess: (res) => {
       if (res.data.post.isTemp) updateTempPost(res.data.post); //임시글 수정
-      else if (isValidPostId && result)
+      else if (isValidPostId && result?.ok)
         handleUpdatePost(res.data.post, result.data.isTemp);
       //임시글 -> 작성, 게시글 -> 수정
       else handleNewPost(res.data);
@@ -572,7 +572,7 @@ export default function WriteClient({ postId }: { postId: string }) {
         onChange={handleChange}
         editorScrollRef={editorScrollRef}
         previewRef={previewRef}
-        isPublished={isValidPostId && !!result && !result.data.isTemp}
+        isPublished={isValidPostId && !!result?.ok && !result.data.isTemp}
         isSaving={writeMutate.isPending || updateMuate.isPending}
         onExit={() => router.back()}
         onSaveDraft={() => onMutatProcess(2)}

@@ -13,9 +13,8 @@ export default function IntroContentForm() {
   const { data: session } = useSession();
   const [isModify, setIsModify] = useState<boolean>(false);
   const { data: profileResult, isLoading: profileLoading } = useProfileQuery();
-  const [introContent, setIntroContent] = useState<string>(
-    profileResult?.data.content ?? ""
-  );
+  const profileContent = profileResult?.data?.content ?? "";
+  const [introContent, setIntroContent] = useState(profileContent);
   const { mutate } = useProfileMutate({
     onErrorCallback(error) {
       openToast(true, error.message, 1);
@@ -29,10 +28,10 @@ export default function IntroContentForm() {
   );
 
   useEffect(() => {
-    if (profileResult?.data.content) {
-      setIntroContent(profileResult.data.content);
+    if (profileContent) {
+      setIntroContent(profileContent);
     }
-  }, [profileResult?.data.content]);
+  }, [profileContent]);
 
   if (profileLoading) return;
   return (
@@ -59,7 +58,7 @@ export default function IntroContentForm() {
           <TextAreaField value={introContent} onChange={onTextAreaChange} />
         </div>
       ) : (
-        <ReactMD doc={profileResult?.data.content ?? ""} />
+        <ReactMD doc={profileContent} />
       )}
     </div>
   );

@@ -2,7 +2,7 @@
 import { useCallback } from "react";
 import TagItem from "../items/tagItem";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { fetchTagList } from "@/app/lib/fetchers/tag";
+import { fetchTagList, type TagListItem } from "@/app/lib/fetchers/tag";
 import { Skeleton } from "../skeleton";
 import { useUI } from "@/components/providers/uiProvider";
 import { Post } from "@prisma/client";
@@ -16,12 +16,15 @@ interface Tag {
 export default function TagForm() {
   const queryClient = useQueryClient();
   const { openModal, openToast } = useUI();
-  const { isLoading, data: tagResult } = useQuery<
-    QueryResponse<(Tag & { _count: { posts: number } })[]>
-  >({
+  const { isLoading, data: tagResult } = useQuery({
     queryKey: ["tag"],
     queryFn: fetchTagList,
   });
+  const tags =
+    tagResult?.data.filter(
+      (tag): tag is TagListItem & { id: string } =>
+        tag.body !== "전체" && tag.id !== undefined
+    ) ?? [];
 
   const { mutate } = useMutation<
     QueryResponse<{ tag: Tag; post: Post[] }>,
@@ -80,20 +83,18 @@ export default function TagForm() {
           Array.from({ length: 8 }, (_, i) => (
             <Skeleton key={i} className="h-5 w-14" />
           ))
-        ) : tagResult?.data.filter((v) => v.body !== "전체").length <= 0 ? (
+        ) : tags.length === 0 ? (
           <span className="text-text3"> 등록된 태그 정보가 없습니다.</span>
         ) : (
-          tagResult?.data
-            .filter((v) => v.body !== "전체") // ✅ 전체 빼기
-            .map((v) => (
-              <div key={v.body} className="flex-none">
-                <TagItem
-                  clickEvt={handleDelete}
-                  id={v.id}
-                  text={`${v.body}(${v._count.posts})`}
-                />
-              </div>
-            ))
+          tags.map((tag) => (
+            <div key={tag.body} className="flex-none">
+              <TagItem
+                clickEvt={handleDelete}
+                id={tag.id}
+                text={`${tag.body}(${tag._count.posts})`}
+              />
+            </div>
+          ))
         )}
       </div>
     </div>

@@ -3,7 +3,7 @@
 import React from "react";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import type { Image as ImageType } from "@prisma/client";
+import type { PostImageData } from "@/app/lib/fetchers/post";
 import ReactMarkDown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkBreaks from "remark-breaks";
@@ -16,7 +16,7 @@ import { parseCallout } from "./_utils/parser";
 
 interface ReactMDProps {
   doc: string;
-  images?: ImageType[];
+  images?: PostImageData[];
 }
 
 type MarkdownComponentProps = {

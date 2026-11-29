@@ -4,7 +4,7 @@ import { Post } from "@prisma/client";
 declare global {
   interface Window {
     umami?: {
-      track: (eventName: string, eventData?: Record<string, any>) => void;
+      track: (eventName: string, eventData?: Record<string, unknown>) => void;
     };
     grecaptcha: {
       getResponse: (opt_widgetId?: number) => string;
@@ -30,7 +30,7 @@ declare global {
   interface InfiniteResponse<T> {
     ok: boolean;
     data: T[];
-    nextCursor: string | undefined;
+    nextCursor?: string | null;
     error?: string; // 실패 시만 존재
   }
 
@@ -49,7 +49,7 @@ declare global {
     preview: string | null;
     slug: string;
     thumbnail: string | null;
-    createdAt: Date;
+    createdAt: string;
   };
 
   type PostStatsType = {

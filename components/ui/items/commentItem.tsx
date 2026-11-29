@@ -2,7 +2,7 @@
 
 import ReactMD from "@/components/write/reactMD";
 
-import { Comment } from "@prisma/client";
+import type { CommentData } from "@/app/lib/fetchers/comments";
 import { formatRelativeTime } from "@/app/hooks/useUtil";
 import { useUI } from "@/components/providers/uiProvider";
 import React from "react";
@@ -14,12 +14,12 @@ import {
 import { useSession } from "next-auth/react";
 
 /** 이름·작성일·방명록 본문을 표시한다. 로그인한 작성자에게만 기존 확인 절차를 거치는 삭제 버튼을 표시한다. */
-function CommentItem({ content, createdAt, id, name, isMe }: Comment) {
+function CommentItem({ content, createdAt, id, name, isMe }: CommentData) {
   const { openModal, openToast } = useUI();
   const { data: session } = useSession();
   const queryClient = useQueryClient();
 
-  const { mutate } = useMutation<QueryResponse<Comment>, Error, { id: string }>(
+  const { mutate } = useMutation<QueryResponse<CommentData>, Error, { id: string }>(
     {
       mutationFn: async (data) => {
         const result = await (
@@ -31,12 +31,7 @@ function CommentItem({ content, createdAt, id, name, isMe }: Comment) {
         return result;
       },
       onSuccess: (res) => {
-        queryClient.setQueryData<
-          InfiniteData<{
-            data: Comment[];
-            nextCursor?: string;
-          }>
-        >(["comments"], (oldData) => {
+        queryClient.setQueryData<InfiniteData<InfiniteResponse<CommentData>>>(["comments"], (oldData) => {
           if (!oldData) return oldData;
 
           return {

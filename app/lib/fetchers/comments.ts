@@ -1,4 +1,9 @@
-export async function fetchComments(cursor?: string) {
+import type { Comment } from "@prisma/client";
+import type { FetchFailure, FetchPage } from "./types";
+
+export type CommentData = Omit<Comment, "createdAt"> & { createdAt: string };
+
+export async function fetchComments(cursor?: string): Promise<InfiniteResponse<CommentData>> {
   const baseUrl = process.env.NEXTAUTH_URL ?? "";
   const search = new URLSearchParams();
 
@@ -14,11 +19,11 @@ export async function fetchComments(cursor?: string) {
     return { ok: false, data: [], error: `HTTP ${res.status}` };
   }
 
-  const jsonData = await res.json();
+  const jsonData: FetchPage<CommentData> | FetchFailure = await res.json();
 
   if (!jsonData.ok) {
     return { ok: false, data: [], error: jsonData.error };
   }
 
-  return jsonData; // { ok, data, nextCursor? }
+  return jsonData;
 }

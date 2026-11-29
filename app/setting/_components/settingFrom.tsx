@@ -22,13 +22,13 @@ export default function SettingForm() {
       <div className="flex gap-6 flex-col">
         <IntroCard
           introduce={data?.introduce}
-          pImg={data?.profileImg}
+          pImg={data?.profileImg ?? null}
           title={data?.title}
         />
         <SocialForm
-          github={data?.github}
-          instagram={data?.instagram}
-          notion={data?.notion}
+          github={data?.github ?? null}
+          instagram={data?.instagram ?? null}
+          notion={data?.notion ?? null}
         />
         <TagForm />
       </div>

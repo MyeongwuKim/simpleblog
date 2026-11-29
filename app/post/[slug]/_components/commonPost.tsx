@@ -1,7 +1,5 @@
 "use client";
 
-import "./postActions.css";
-
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -15,8 +13,13 @@ import { Collection, Image as ImageType, Post, Tag } from "@prisma/client";
 import { formateDate, getDeliveryDomain } from "@/app/hooks/useUtil";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import PostMarkdown from "@/components/write/reactMD";
 
-import { fetchSiblingPost } from "@/app/lib/fetchers/post";
+import {
+  fetchSiblingPost,
+  type PostImageData,
+  type PostLinkData,
+} from "@/app/lib/fetchers/post";
 import { collectionPostsQuery } from "@/app/lib/queries/collections";
 import { postDetailQuery } from "@/app/lib/queries/post";
 
@@ -36,17 +39,6 @@ import PostActions from "./postActions";
 import TagItem from "@/components/ui/items/tagItem";
 import FooterItem from "@/components/ui/items/postFooterItem";
 import { usePostDetailContext } from "@/components/providers/postDetailProvider";
-
-const PostMarkdown = dynamic(() => import("@/components/write/reactMD"), {
-  loading: () => (
-    <div aria-hidden="true" className="space-y-4">
-      <div className="h-4 w-full rounded bg-background2" />
-      <div className="h-4 w-11/12 rounded bg-background2" />
-      <div className="h-4 w-10/12 rounded bg-background2" />
-      <div className="h-4 w-9/12 rounded bg-background2" />
-    </div>
-  ),
-});
 
 const PostSide = dynamic(() => import("./postSide"), {
   ssr: false,
@@ -155,7 +147,7 @@ export default function CommonPost({ postId, collection }: CommonPostProps) {
         if (window.umami) {
           window.umami.track("post_view", {
             postId,
-            slug: postData?.data.slug,
+            slug: postData?.data?.slug,
           });
         }
       }
@@ -171,9 +163,7 @@ export default function CommonPost({ postId, collection }: CommonPostProps) {
     staleTime: 600 * 1000,
   });
 
-  const { data: sibData, isError: sibError } = useQuery<
-    QueryResponse<{ prev: Post; next: Post }>
-  >({
+  const { data: sibData, isError: sibError } = useQuery({
     queryKey: ["post", postId, "siblings"],
     queryFn: () => fetchSiblingPost(postId),
     staleTime: 0,
@@ -187,7 +177,7 @@ export default function CommonPost({ postId, collection }: CommonPostProps) {
     postStatsMutate();
   }, [postData?.ok, postStatsMutate, session]);
 
-  if (isPostLoading || !postData || isPending || postError) {
+  if (isPostLoading || !postData?.ok || isPending || postError) {
     return (
       <div className="layout h-full relative">
         <PostSkeleton />;
@@ -243,7 +233,7 @@ export function PostBody({
 }: {
   content: string;
   thumbnail: string | null;
-  images: ImageType[];
+  images: PostImageData[];
   thumbData: Pick<ImageType, "width" | "height"> | null;
 }) {
   const getFirstImageUrlFromMarkdown = (markdown: string) => {
@@ -288,7 +278,7 @@ export function PostBody({
 interface HeadProps {
   title: string;
   tag: Pick<Tag, "body">[];
-  createdAt: Date;
+  createdAt: string;
   postId: string;
   mutate: UseMutateFunction;
 }
@@ -316,8 +306,10 @@ const PostHead = React.forwardRef<HTMLDivElement, HeadProps>(
         <h1 ref={ref} className="mb-6">
           {title}
         </h1>
-        <div className="post-detail-meta">
-          <time dateTime={new Date(createdAt).toISOString()}>{formateDate(createdAt, "NOR")}</time>
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
+          <time className="text-[13px] text-text3" dateTime={new Date(createdAt).toISOString()}>
+            {formateDate(createdAt, "NOR")}
+          </time>
           {session && <PostActions postId={postId} onDelete={removeEvt} />}
         </div>
         <div className="flex flex-wrap gap-2">
@@ -341,8 +333,8 @@ const PostHead = React.forwardRef<HTMLDivElement, HeadProps>(
   }
 );
 interface PostFooterProps {
-  next: Post | undefined;
-  prev: Post | undefined;
+  next: PostLinkData | null | undefined;
+  prev: PostLinkData | null | undefined;
   isError: boolean;
 }
 function PostFooter({ next, prev, isError }: PostFooterProps) {

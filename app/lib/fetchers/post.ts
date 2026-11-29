@@ -1,19 +1,38 @@
 import type { Collection, Image, Post, Tag } from "@prisma/client";
+import type { FetchFailure, FetchPage, FetchSuccess } from "./types";
+
+export type PostImageData = Omit<Image, "createdAt"> & { createdAt: string };
+
+export type PostListItemData = Pick<Post, "id" | "title" | "slug" | "preview" | "thumbnail"> & {
+  createdAt: string;
+  images: PostImageData[];
+};
+
+export type DraftPostData = Pick<Post, "id" | "title" | "slug" | "preview"> & {
+  updatedAt: string;
+};
+
+export type PostLinkData = Pick<Post, "id" | "title" | "slug">;
+
+type SiblingPostsData = {
+  prev: PostLinkData | null;
+  next: PostLinkData | null;
+};
 
 export type PostDetailData = Pick<
   Post,
-  "id" | "title" | "content" | "isTemp" | "thumbnail" | "createdAt" | "slug" | "collectionId"
+  "id" | "title" | "content" | "isTemp" | "thumbnail" | "slug" | "collectionId"
 > & {
-  images: Image[];
+  createdAt: string;
+  images: PostImageData[];
   tag: Pick<Tag, "body">[];
   collection: Pick<Collection, "id" | "slug"> | null;
   thumbData: Pick<Image, "width" | "height"> | null;
-  preview?: Post["preview"];
 };
 
-type PostDetailResponse = Omit<QueryResponse<PostDetailData>, "error"> & {
-  error?: string;
-};
+type PostDetailResponse =
+  | FetchSuccess<PostDetailData>
+  | { ok: false; data?: null; error: string };
 
 export interface FetchParams {
   excludeId?: string;
@@ -25,7 +44,7 @@ export interface FetchParams {
 export async function fetchPosts(
   cursor: string | undefined,
   params: FetchParams
-): Promise<InfiniteResponse<Post & { images: Image[] }>> {
+): Promise<InfiniteResponse<PostListItemData>> {
   const baseUrl = process.env.NEXTAUTH_URL ?? "";
   const search = new URLSearchParams();
 
@@ -48,10 +67,13 @@ export async function fetchPosts(
     };
   }
 
-  return res.json();
+  const jsonData: FetchPage<PostListItemData> = await res.json();
+  return jsonData;
 }
 
-export const fetchTempPosts = async (cursor: string | undefined) => {
+export const fetchTempPosts = async (
+  cursor: string | undefined
+): Promise<InfiniteResponse<DraftPostData>> => {
   const baseUrl = process.env.NEXTAUTH_URL ?? "";
   const search = new URLSearchParams();
 
@@ -66,13 +88,13 @@ export const fetchTempPosts = async (cursor: string | undefined) => {
     return { ok: false, data: [], error: `API 오류입니다.` };
   }
 
-  const jsonData = await res.json();
+  const jsonData: FetchPage<DraftPostData> | FetchFailure = await res.json();
 
   if (!jsonData.ok) {
     return { ok: false, data: [], error: jsonData.error };
   }
 
-  return jsonData; // { ok, data, totalCount?, nextCursor? }
+  return jsonData;
 };
 
 export const fetchPostContentByPostId = async (
@@ -84,12 +106,14 @@ export const fetchPostContentByPostId = async (
     next: { revalidate: 600, tags: ["post", `post:${postId}`] },
   });
 
-  const jsonData = await res.json();
+  const jsonData: PostDetailResponse = await res.json();
 
   return jsonData;
 };
 
-export const fetchSiblingPost = async (postId: string) => {
+export const fetchSiblingPost = async (
+  postId: string
+): Promise<FetchSuccess<SiblingPostsData>> => {
   const baseUrl = process.env.NEXTAUTH_URL ?? ""; // undefined면 빈 문자열
   const url = `${baseUrl}/api/post/${postId}/siblings`;
 
@@ -97,7 +121,7 @@ export const fetchSiblingPost = async (postId: string) => {
     cache: "no-store",
   });
 
-  const jsonData = await res.json();
+  const jsonData: FetchSuccess<SiblingPostsData> | FetchFailure = await res.json();
 
   if (!jsonData.ok) {
     throw new Error(`API 오류 (${jsonData.error})`);
@@ -110,7 +134,7 @@ export async function fetchRelatedPosts(
   cursor?: string,
   params: FetchParams = {},
   fail?: string
-) {
+): Promise<InfiniteResponse<PostListItemData>> {
   const query = new URLSearchParams();
 
   params.tags?.forEach((t) => query.append("tags", t));
@@ -135,5 +159,6 @@ export async function fetchRelatedPosts(
     };
   }
 
-  return res.json();
+  const jsonData: FetchPage<PostListItemData> = await res.json();
+  return jsonData;
 }

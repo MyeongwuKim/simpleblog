@@ -12,7 +12,7 @@ export const formatSringDate = (date: string, symbol: string) => {
   return date?.replace(/(\d{4})(\d{2})(\d{2})/, `$1${symbol}$2${symbol}$3`);
 };
 
-export const formateDate = (dateData: Date, type: "US" | "NOR"): string => {
+export const formateDate = (dateData: Date | string, type: "US" | "NOR"): string => {
   let dateStr: string;
   const date = new Date(dateData);
   if (type == "US") {
@@ -107,7 +107,7 @@ export const getCloudflareImageErrorMessage = (error: unknown): string => {
   return "이미지 업로드중 실패하였습니다.";
 };
 
-export function formatRelativeTime(date: Date) {
+export function formatRelativeTime(date: Date | string) {
   const now = new Date();
   const past = new Date(date);
   const diffMs = now.getTime() - past.getTime(); // 차이(ms)

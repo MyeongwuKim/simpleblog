@@ -1,6 +1,18 @@
-import type { Post } from "@prisma/client";
+import type { Collection, Post } from "@prisma/client";
+import type { FetchFailure, FetchPage, FetchSuccess } from "./types";
 
-export const fetchFeedCollections = async (cursor: string | undefined) => {
+export type CollectionOption = Pick<Collection, "id" | "slug"> & { updatedAt: string };
+export type CollectionFeedItem = CollectionOption & Pick<Collection, "title" | "thumbnail"> & {
+  _count: { posts: number };
+};
+
+type CollectionDetailData = { title: string; items: CollectionItemType[] };
+type CollectionPostsData = { title: string; items: Pick<Post, "id" | "title" | "slug">[] };
+type CollectionFeedPage = FetchPage<CollectionFeedItem>;
+
+export const fetchFeedCollections = async (
+  cursor: string | undefined
+): Promise<InfiniteResponse<CollectionFeedItem>> => {
   const baseUrl = process.env.NEXTAUTH_URL ?? ""; // undefined면 빈 문자열
   const search = new URLSearchParams();
 
@@ -16,27 +28,27 @@ export const fetchFeedCollections = async (cursor: string | undefined) => {
     return { ok: false, data: [], error: `HTTP ${res.status}` };
   }
 
-  const jsonData = await res.json();
+  const jsonData: CollectionFeedPage | FetchFailure = await res.json();
 
   if (!jsonData.ok) {
     return { ok: false, data: [], error: jsonData.error };
   }
 
-  return jsonData; // { ok, data, nextCursor? }
+  return jsonData;
 };
 
 /** 컬렉션 상세와 글 목록 요청에 같은 서버 캐시 태그를 사용한다. */
 async function fetchCollection<T>(
   collectionId: string,
   mode?: "post"
-): Promise<QueryResponse<T>> {
+): Promise<FetchSuccess<T>> {
   const baseUrl = process.env.NEXTAUTH_URL ?? "";
   const url = `${baseUrl}/api/collections/${collectionId}${mode ? `?mode=${mode}` : ""}`;
   const res = await fetch(url, {
     next: { revalidate: 600, tags: [`collections:${collectionId}`] },
   });
 
-  const jsonData = await res.json();
+  const jsonData: FetchSuccess<T> | FetchFailure = await res.json();
 
   if (!jsonData.ok) {
     throw new Error(`API 오류 (${jsonData.error})`);
@@ -45,16 +57,24 @@ async function fetchCollection<T>(
   return jsonData;
 }
 
-export const fetchCollectionDetail = (collectionId: string) =>
-  fetchCollection<{ title: string; items: CollectionItemType[] }>(collectionId);
+export const fetchCollectionDetail = (
+  collectionId: string
+): Promise<FetchSuccess<CollectionDetailData>> =>
+  fetchCollection<CollectionDetailData>(collectionId);
 
-export const fetchCollectionPostList = (collectionId: string) =>
-  fetchCollection<{ title: string; items: Pick<Post, "id" | "title" | "slug">[] }>(
-    collectionId,
-    "post"
-  );
+export const fetchCollectionPostList = (
+  collectionId: string
+): Promise<FetchSuccess<CollectionPostsData>> =>
+  fetchCollection<CollectionPostsData>(collectionId, "post");
 
-export const fetchAllCollections = async (mode: "all" | "feed") => {
+export function fetchAllCollections(mode: "all"): Promise<FetchSuccess<CollectionOption[]>>;
+export function fetchAllCollections(mode: "feed"): Promise<CollectionFeedPage>;
+export function fetchAllCollections(
+  mode: "all" | "feed"
+): Promise<FetchSuccess<CollectionOption[]> | CollectionFeedPage>;
+export async function fetchAllCollections(
+  mode: "all" | "feed"
+): Promise<FetchSuccess<CollectionOption[]> | CollectionFeedPage> {
   const baseUrl = process.env.NEXTAUTH_URL ?? ""; // undefined면 빈 문자열
   const search = new URLSearchParams();
   search.set("mode", mode);
@@ -65,11 +85,12 @@ export const fetchAllCollections = async (mode: "all" | "feed") => {
 
   const res = await fetch(url);
 
-  const jsonData = await res.json();
+  const jsonData: FetchSuccess<CollectionOption[]> | CollectionFeedPage | FetchFailure =
+    await res.json();
 
   if (!jsonData.ok) {
     throw new Error(`API 오류 (${jsonData.error})`);
   }
 
   return jsonData;
-};
+}

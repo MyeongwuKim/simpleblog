@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { useUI } from "@/components/providers/uiProvider";
-import { Comment } from "@prisma/client";
+import type { CommentData } from "@/app/lib/fetchers/comments";
 import { useSession } from "next-auth/react";
 import dynamic from "next/dynamic";
 import InputField from "@/components/ui/input/inputField";
@@ -37,9 +37,9 @@ export default function CommentsLayout() {
   const [captchaKey, setCaptchaKey] = useState(0);
 
   const { mutate, isPending } = useMutation<
-    QueryResponse<Comment>,
+    QueryResponse<CommentData>,
     Error,
-    Omit<Comment, "id" | "createdAt"> & { token: unknown }
+    Omit<CommentData, "id" | "createdAt"> & { token: unknown }
   >({
     mutationFn: async (data) => {
       const result = await (
@@ -57,12 +57,7 @@ export default function CommentsLayout() {
       setCaptchaToken(null);
       setCaptchaKey((prev) => prev + 1);
 
-      queryClient.setQueryData<
-        InfiniteData<{
-          data: Comment[];
-          nextCursor?: string;
-        }>
-      >(["comments"], (oldData) => {
+      queryClient.setQueryData<InfiniteData<InfiniteResponse<CommentData>>>(["comments"], (oldData) => {
         if (!oldData) return oldData;
 
         return {

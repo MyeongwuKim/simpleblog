@@ -1,18 +1,15 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import type { Image as PostImage, Post } from "@prisma/client";
 import Image from "next/image";
 import Link from "next/link";
-import { fetchRelatedPosts } from "@/app/lib/fetchers/post";
+import { fetchRelatedPosts, type PostListItemData } from "@/app/lib/fetchers/post";
 import { formatRelativeTime, getDeliveryDomain } from "@/app/hooks/useUtil";
 import { Skeleton } from "@/components/ui/skeleton";
 
-type RelatedPost = Pick<Post, "id" | "slug" | "title" | "createdAt" | "thumbnail"> & { images: PostImage[] };
-
 /** 현재 글을 제외한 글을 최대 4개 안내한다. 태그가 있으면 같은 태그로 좁히고, 결과가 없으면 영역을 숨긴다. 추가 페이지는 조회하지 않는다. */
 export default function RelatedPosts({ postId, tags }: { postId: string; tags: string[] }) {
-  const { data, isLoading } = useQuery<InfiniteResponse<RelatedPost>>({
+  const { data, isLoading } = useQuery({
     queryKey: ["relatedPosts", "recommendations", { postId, tags }],
     queryFn: () => fetchRelatedPosts(undefined, { excludeId: postId, tags }),
     staleTime: 5 * 60 * 1000,
@@ -32,7 +29,7 @@ export default function RelatedPosts({ postId, tags }: { postId: string; tags: s
 }
 
 /** 요약 없이 글 제목·작성일과 선택적인 작은 썸네일만 표시해 읽을 글로 이동한다. */
-function RelatedPostLink({ post }: { post: RelatedPost }) {
+function RelatedPostLink({ post }: { post: PostListItemData }) {
   const thumbnail = post.thumbnail ?? post.images?.[0]?.imageId;
   return (
     <Link href={`/post/${post.slug}`} className="related-post-link">
