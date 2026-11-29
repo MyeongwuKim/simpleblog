@@ -1,6 +1,6 @@
 import { NextResponse, NextRequest } from "next/server";
 import { db } from "@/app/lib/db";
-import { Collection } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 
 export const GET = async (req: NextRequest) => {
   const mode = req.nextUrl.searchParams.get("mode");
@@ -71,29 +71,32 @@ export const GET = async (req: NextRequest) => {
   }
 };
 
+/** 새 컬렉션을 저장하고 목록에서 사용하는 ID, 이름, 수정 시각을 반환한다. */
 export const POST = async (req: NextRequest) => {
   try {
-    const jsonData = await req.json();
-
-    const { slug } = jsonData as Collection;
-    const result = await db.collection.findUnique({
-      where: { slug },
+    const { slug } = await req.json();
+    const collection = await db.collection.create({
+      data: {
+        slug,
+        title: slug,
+      },
+      select: {
+        id: true,
+        slug: true,
+        updatedAt: true,
+      },
     });
-    if (result) {
+    return NextResponse.json({ ok: true, data: collection });
+  } catch (e: unknown) {
+    if (
+      e instanceof Prisma.PrismaClientKnownRequestError &&
+      e.code === "P2002"
+    ) {
       return NextResponse.json(
         { ok: false, data: null, error: "중복된 컬렉션 이름입니다." },
         { status: 200 }
       );
     }
-    console.log(slug);
-    await db.collection.create({
-      data: {
-        slug,
-        title: slug,
-      },
-    });
-    return NextResponse.json({ ok: true });
-  } catch (e: unknown) {
     if (e instanceof Error) {
       return NextResponse.json(
         { ok: false, error: e.message },

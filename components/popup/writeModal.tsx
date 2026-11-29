@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   getCloudflareImageErrorMessage,
   getDeliveryDomain,
@@ -268,6 +268,7 @@ export default function WriteModal({
                         <DefButton
                           btnColor="cyan"
                           type="button"
+                          aria-label="컬렉션 설정"
                           onClickEvt={() => setUseCollectionModal(true)}
                           innerItem={
                             <IoMdSettings className="text-button1"></IoMdSettings>
@@ -352,32 +353,34 @@ interface CollectionModalProps {
   defaultValue: string | null;
 }
 
+type CollectionListItem = Pick<Collection, "id" | "slug"> & { updatedAt: string };
+const collectionListKey = ["collections", "all"] as const;
+
+/** 글에 연결할 컬렉션을 고르고, 새 컬렉션은 저장이 확인되면 선택한다. */
 function CollectionModal({ onClose, defaultValue }: CollectionModalProps) {
   const { openToast } = useUI();
   const queryClient = useQueryClient();
   const scrollBar = useRef<HTMLDivElement>(null);
   const [newCollection, setNewCollection] = useState("");
-  const [collecionData, setCollecionData] = useState<string | null>(
+  const [selectedCollection, setSelectedCollection] = useState<string | null>(
     defaultValue
   );
-  const { data: resCollecitonData } = useQuery<QueryResponse<Collection[]>>({
-    queryKey: ["collections", "all"],
+  const { data: collectionList } = useQuery<QueryResponse<CollectionListItem[]>>({
+    queryKey: collectionListKey,
     queryFn: () => fetchAllCollections("all"),
   });
-  const { mutate } = useMutation<
-    QueryResponse<Collection[]>,
+  const { mutate, isPending } = useMutation<
+    QueryResponse<CollectionListItem>,
     Error,
-    void,
-    {
-      previous?: QueryResponse<Collection[]>;
-      skippedOptimistic?: boolean;
-    }
+    string
   >({
-    mutationFn: async () => {
-      const normalized = newCollection.trim();
+    mutationFn: async (slug) => {
+      const cached = queryClient.getQueryData<QueryResponse<CollectionListItem[]>>(
+        collectionListKey
+      );
       if (
-        resCollecitonData?.data.some(
-          (item) => item.slug.toLowerCase() === normalized.toLowerCase()
+        cached?.data.some(
+          (item) => item.slug.toLowerCase() === slug.toLowerCase()
         )
       ) {
         throw new Error("중복된 컬렉션 이름입니다.");
@@ -386,91 +389,35 @@ function CollectionModal({ onClose, defaultValue }: CollectionModalProps) {
       const result = await (
         await fetch("/api/collections", {
           method: "POST",
-          body: JSON.stringify({ slug: newCollection }),
+          body: JSON.stringify({ slug }),
         })
       ).json();
       if (!result.ok) throw new Error(result.error);
       return result;
     },
-    onSuccess: () => {
+    onSuccess: ({ data }) => {
+      queryClient.setQueryData<QueryResponse<CollectionListItem[]>>(
+        collectionListKey,
+        (current) => ({
+          ok: true,
+          error: "",
+          data: [
+            ...(current?.data ?? []).filter((item) => item.id !== data.id),
+            data,
+          ],
+        })
+      );
+      void queryClient.invalidateQueries({ queryKey: collectionListKey });
+
       setNewCollection("");
-      //queryClient.invalidateQueries({ queryKey: ["collections"] });
-    },
-    onMutate: async () => {
-      await queryClient.cancelQueries({
-        queryKey: ["collections", "all"],
+      setSelectedCollection(data.id + "," + data.slug);
+      requestAnimationFrame(() => {
+        const list = scrollBar.current;
+        list?.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
       });
-
-      const previous = queryClient.getQueryData<QueryResponse<Collection[]>>([
-        "collections",
-        "all",
-      ]);
-
-      const normalized = newCollection.trim();
-      const duplicated = previous?.data.some(
-        (item) => item.slug.toLowerCase() === normalized.toLowerCase()
-      );
-
-      if (duplicated) {
-        return { previous, skippedOptimistic: true };
-      }
-
-      const optimisticId = `optimistic-${Date.now()}`;
-
-      const optimisticCollection: Collection = {
-        id: optimisticId,
-        slug: newCollection,
-        title: newCollection,
-        thumbnail: null,
-        items: [],
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
-
-      queryClient.setQueryData<QueryResponse<Collection[]>>(
-        ["collections", "all"],
-        (old) => {
-          if (!old) {
-            return {
-              ok: true,
-              error: "",
-              data: [optimisticCollection],
-            };
-          }
-
-          return {
-            ...old,
-            data: [...old.data, optimisticCollection],
-          };
-        }
-      );
-
-      requestAnimationFrame(scrollToBottom);
-
-      setCollecionData(optimisticId + "," + newCollection);
-
-      return { previous };
     },
-    onError: (error, _vars, context) => {
-      if (context?.previous && !context.skippedOptimistic) {
-        queryClient.setQueryData<QueryResponse<Collection[]>>(
-          ["collections", "all"],
-          () => context.previous
-        );
-      }
-      openToast(true, error.message, 1);
-    },
+    onError: (error) => openToast(true, error.message, 1),
   });
-
-  const scrollToBottom = useCallback(() => {
-    const el = scrollBar.current;
-    if (!el) return;
-
-    el.scrollTo({
-      top: el.scrollHeight,
-      behavior: "smooth",
-    });
-  }, []);
 
   return (
     <AnimatePresence>
@@ -494,11 +441,13 @@ function CollectionModal({ onClose, defaultValue }: CollectionModalProps) {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                if (newCollection.length <= 0) {
+                if (isPending) return;
+                const slug = newCollection.trim();
+                if (!slug) {
                   openToast(true, "컬렉션 이름을 입력해주세요.", 1);
                   return;
                 }
-                mutate();
+                mutate(slug);
               }}
               className="px-6 pb-4 flex items-center gap-2 mt-4"
             >
@@ -508,12 +457,14 @@ function CollectionModal({ onClose, defaultValue }: CollectionModalProps) {
                 type="text"
                 className="flex-1 min-w-0"
                 value={newCollection}
+                disabled={isPending}
                 onChange={(e) => setNewCollection(e.target.value)}
               />
               <DefButton
                 type="submit"
                 className="text-button1 h-11 w-[45px]"
                 btnColor="cyan"
+                isLoading={isPending}
                 innerItem={"+"}
               />
             </form>
@@ -522,15 +473,14 @@ function CollectionModal({ onClose, defaultValue }: CollectionModalProps) {
               ref={scrollBar}
               className="mx-6 mb-4 overflow-y-auto rounded-md border-2 border-border1 h-[312px]"
             >
-              {resCollecitonData?.data.map((item) => {
-                const slug = collecionData?.split(",")[1];
-                const isSelected = slug === item.slug;
+              {collectionList?.data.map((item) => {
+                const isSelected = selectedCollection?.split(",")[0] === item.id;
 
                 return (
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => setCollecionData(item.id + "," + item.slug)}
+                    onClick={() => setSelectedCollection(item.id + "," + item.slug)}
                     className={`w-full text-left px-4 py-3
           border-b-2 border-border1 transition 
           ${
@@ -552,11 +502,11 @@ function CollectionModal({ onClose, defaultValue }: CollectionModalProps) {
                 onClickEvt={() => onClose(null)}
               />
               <DefButton
-                disabled={!collecionData}
+                disabled={isPending || !selectedCollection}
                 className="text-button1 h-11"
                 btnColor="cyan"
                 innerItem={"선택"}
-                onClickEvt={() => onClose(collecionData)}
+                onClickEvt={() => onClose(selectedCollection)}
               />
             </div>
           </div>
