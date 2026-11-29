@@ -7,7 +7,7 @@ import {
   HydrationBoundary,
   QueryClient,
 } from "@tanstack/react-query";
-import { fetchPostContentByPostId } from "../lib/fetchers/post";
+import { postDetailQuery } from "../lib/queries/post";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
@@ -81,10 +81,7 @@ export default async function Write({ searchParams }: PageProps) {
 
   const queryClient = new QueryClient();
 
-  await queryClient.prefetchQuery({
-    queryKey: ["post", id],
-    queryFn: () => fetchPostContentByPostId(id),
-  });
+  await queryClient.prefetchQuery(postDetailQuery(id));
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>

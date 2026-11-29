@@ -1,5 +1,5 @@
 import { db } from "@/app/lib/db";
-import { fetchPostContentByPostId } from "@/app/lib/fetchers/post";
+import { postDetailQuery } from "@/app/lib/queries/post";
 
 import {
   dehydrate,
@@ -71,6 +71,7 @@ export async function generateMetadata({
   };
 }
 
+/** 글 본문은 prefetch하고 컬렉션 연결은 페이지의 Prisma 조회 결과로 전달한다. */
 export default async function Post({ params }: PageProps) {
   const queryClient = new QueryClient();
   const { slug } = await params;
@@ -85,6 +86,7 @@ export default async function Post({ params }: PageProps) {
       thumbnail: true,
       createdAt: true,
       updatedAt: true,
+      collection: { select: { id: true, slug: true } },
     },
   });
 
@@ -92,10 +94,7 @@ export default async function Post({ params }: PageProps) {
     notFound();
   }
 
-  await queryClient.prefetchQuery({
-    queryKey: ["post", postData.id],
-    queryFn: () => fetchPostContentByPostId(postData.id),
-  });
+  await queryClient.prefetchQuery(postDetailQuery(postData.id));
 
   const postUrl = `${siteUrl}/post/${encodeURIComponent(postData.slug)}`;
   const thumbnailUrl = postData.thumbnail
@@ -129,7 +128,7 @@ export default async function Post({ params }: PageProps) {
         }}
       />
       <HydrationBoundary state={dehydrate(queryClient)}>
-        <CommonPost postId={postData.id} />
+        <CommonPost postId={postData.id} collection={postData.collection} />
       </HydrationBoundary>
     </>
   );

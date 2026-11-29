@@ -32,86 +32,8 @@ const extractImageIdFromDeliveryUrl = (url: string) => {
   return match?.[1] ?? null;
 };
 
-const isStreamSource = (url: string) =>
-  url.includes("iframe.videodelivery.net/") ||
-  url.includes("cloudflarestream.com/");
-
-const normalizeStreamEmbedUrl = (url: string) => {
-  if (url.includes("iframe.videodelivery.net/")) return url;
-  if (!url.includes("cloudflarestream.com/")) return url;
-
-  try {
-    const parsed = new URL(url);
-    const parts = parsed.pathname.split("/").filter(Boolean);
-    if (parts.length === 0) return url;
-
-    const uid =
-      parts[parts.length - 1] === "iframe"
-        ? parts[parts.length - 2]
-        : parts[parts.length - 1];
-
-    if (!uid) return url;
-    return `https://iframe.videodelivery.net/${uid}`;
-  } catch {
-    return url;
-  }
-};
-
-const StreamVideo = React.memo(function StreamVideo({
-  src,
-  title,
-}: {
-  src: string;
-  title: string;
-}) {
-  return (
-    <div className="mx-auto my-6 w-full max-w-[768px]">
-      <div className="relative w-full overflow-hidden rounded-md pt-[56.25%]">
-        <iframe
-          src={src}
-          title={title}
-          allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;"
-          allowFullScreen
-          className="absolute inset-0 h-full w-full"
-        />
-      </div>
-    </div>
-  );
-});
-
-const StreamVideoPlaceholder = React.memo(function StreamVideoPlaceholder({
-  src,
-}: {
-  src: string;
-}) {
-  const [hovered, setHovered] = React.useState(false);
-
-  return (
-    <div
-      className="mx-auto my-6 w-full max-w-[768px]"
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-    >
-      <div className="relative rounded-md border border-border1 bg-background2 p-4 text-sm text-text3">
-        비디오 미리보기 카드. 마우스를 올리면 재생 미리보기가 표시됩니다.
-
-        {hovered && (
-          <div className="absolute left-0 top-full z-20 mt-2 w-full overflow-hidden rounded-md border border-border1 bg-black shadow-lg">
-            <div className="relative w-full pt-[56.25%]">
-              <iframe
-                src={src}
-                title="video-preview-hover"
-                allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;"
-                allowFullScreen
-                className="absolute inset-0 h-full w-full"
-              />
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-});
+// 이전에 영상으로 삽입한 마크다운은 원본 주소로 연결한다.
+const legacyStreamUrl = /^https?:\/\/(?:iframe\.videodelivery\.net|(?:[a-z0-9-]+\.)*cloudflarestream\.com)\//i;
 
 const baseComponents: Record<
   string,
@@ -380,14 +302,18 @@ export default function ReactMD({ doc, images = [] }: ReactMDProps) {
         },
         img({ src, alt }: MarkdownComponentProps) {
           const safeSrc = typeof src === "string" ? src : "";
-          const isStreamVideo = isStreamSource(safeSrc);
 
-          if (isStreamVideo) {
-            const embedSrc = normalizeStreamEmbedUrl(safeSrc);
-            if (pathname === "/write") {
-              return <StreamVideoPlaceholder src={embedSrc} />;
-            }
-            return <StreamVideo src={embedSrc} title={alt ?? "video"} />;
+          if (legacyStreamUrl.test(safeSrc)) {
+            return (
+              <a
+                href={safeSrc}
+                className="text-cyan-500 underline underline-offset-4 hover:text-cyan-400"
+                target="_blank"
+                rel="noreferrer noopener"
+              >
+                {alt && alt !== "video" ? alt : "영상 보기"}
+              </a>
+            );
           }
 
           const imageId = extractImageIdFromDeliveryUrl(safeSrc);
@@ -425,7 +351,7 @@ export default function ReactMD({ doc, images = [] }: ReactMDProps) {
           );
         },
       } as Record<string, (props: MarkdownComponentProps) => React.ReactNode>),
-    [imageMap, pathname]
+    [imageMap]
   );
 
   return (

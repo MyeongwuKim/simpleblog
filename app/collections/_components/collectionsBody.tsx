@@ -1,5 +1,8 @@
 "use client";
-import { fetchCollectionDetail } from "@/app/lib/fetchers/collections";
+import {
+  collectionDetailQuery,
+  collectionPostsQuery,
+} from "@/app/lib/queries/collections";
 import DefButton from "@/components/ui/buttons/defButton";
 import InputField from "@/components/ui/input/inputField";
 import CollectionDetailItem from "@/components/ui/items/collectionDetailItem";
@@ -44,14 +47,11 @@ export default function CollectionsBody({ collectionId }: CollectionBodyProps) {
   const { data: session } = useSession();
   const route = useRouter();
   const { openToast, openModal } = useUI();
+  const detailQuery = collectionDetailQuery(collectionId);
 
   const {
     data: collectionData,
-  } = useQuery<QueryResponse<{ title: string; items: CollectionItemType[] }>>({
-    queryKey: ["collections", collectionId],
-    queryFn: () => fetchCollectionDetail(collectionId),
-    staleTime: 600 * 1000,
-  });
+  } = useQuery(detailQuery);
 
   const { mutate: updateMutate } = useMutation<
     QueryResponse<Collection>,
@@ -74,6 +74,10 @@ export default function CollectionsBody({ collectionId }: CollectionBodyProps) {
     },
     onSuccess: (res) => {
       setIsModify(false);
+      void queryClient.invalidateQueries({
+        queryKey: collectionPostsQuery(collectionId).queryKey,
+        exact: true,
+      });
 
       const updated = res.data;
 
@@ -95,12 +99,7 @@ export default function CollectionsBody({ collectionId }: CollectionBodyProps) {
         });
       }
 
-      queryClient.setQueryData<
-        QueryResponse<{
-          title: string;
-          items: CollectionItemType[];
-        }>
-      >(["collections", collectionId], (old) => {
+      queryClient.setQueryData(detailQuery.queryKey, (old) => {
         if (!old?.data?.items) return old;
 
         return {

@@ -1,4 +1,19 @@
-import { Image, Post } from "@prisma/client";
+import type { Collection, Image, Post, Tag } from "@prisma/client";
+
+export type PostDetailData = Pick<
+  Post,
+  "id" | "title" | "content" | "isTemp" | "thumbnail" | "createdAt" | "slug" | "collectionId"
+> & {
+  images: Image[];
+  tag: Pick<Tag, "body">[];
+  collection: Pick<Collection, "id" | "slug"> | null;
+  thumbData: Pick<Image, "width" | "height"> | null;
+  preview?: Post["preview"];
+};
+
+type PostDetailResponse = Omit<QueryResponse<PostDetailData>, "error"> & {
+  error?: string;
+};
 
 export interface FetchParams {
   excludeId?: string;
@@ -60,7 +75,9 @@ export const fetchTempPosts = async (cursor: string | undefined) => {
   return jsonData; // { ok, data, totalCount?, nextCursor? }
 };
 
-export const fetchPostContentByPostId = async (postId: string) => {
+export const fetchPostContentByPostId = async (
+  postId: string
+): Promise<PostDetailResponse> => {
   const baseUrl = process.env.NEXTAUTH_URL ?? ""; // undefined면 빈 문자열
   const url = `${baseUrl}/api/post/${postId}`;
   const res = await fetch(url, {

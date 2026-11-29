@@ -16,10 +16,6 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: "https",
-        hostname: "customer-mgkas9o5mlq4q3on.cloudflarestream.com",
-      },
-      {
-        protocol: "https",
         hostname: "flowbite.com",
       },
       {

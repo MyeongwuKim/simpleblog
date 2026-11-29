@@ -17,13 +17,15 @@ import {
 } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import Slugger from "github-slugger";
-import { Collection, Image, Post, Tag, Video } from "@prisma/client";
-import { fetchPostContentByPostId } from "../lib/fetchers/post";
+import { Collection, Image, Post, Tag } from "@prisma/client";
+import type { PostDetailData } from "../lib/fetchers/post";
+import { collectionDetailKey } from "../lib/queries/collections";
+import { postDetailQuery } from "../lib/queries/post";
 
-import { getFormatImagesId, getFormatVideosId } from "../hooks/useUtil";
+import { getFormatImagesId } from "../hooks/useUtil";
 import type { WriteModalResult } from "@/redux/reducer/modalReducer";
 
-type PostPayload = PostType & { images: Image[]; videos: Video[] };
+type PostPayload = PostType & { images: Image[] };
 type Action = { type: "SET_FORM"; payload: Partial<PostPayload> };
 
 const initialState: PostPayload = {
@@ -31,7 +33,6 @@ const initialState: PostPayload = {
   tag: [],
   content: "",
   images: [],
-  videos: [],
   isTemp: false,
   preview: null,
   slug: "",
@@ -53,14 +54,7 @@ type ContextType = {
   dispatch: React.Dispatch<Action>;
 };
 
-const toPostType = (
-  data: Post & {
-    tag: Tag[];
-    images: Image[];
-    videos: Video[];
-    collection: { id: string; slug: string } | null;
-  }
-): PostPayload => {
+const toPostType = (data: PostDetailData): PostPayload => {
   return {
     title: data.title ?? "",
     tag: data.tag?.length > 0 ? data.tag.map((item) => item.body) : [],
@@ -70,7 +64,6 @@ const toPostType = (
     slug: data.slug ?? "",
     thumbnail: data.thumbnail ?? null,
     images: data.images,
-    videos: data.videos,
     collection: data.collection ?? null,
   };
 };
@@ -85,19 +78,10 @@ export default function WriteClient({ postId }: { postId: string }) {
   const previewRef = useRef<HTMLDivElement>(null);
   const { openToast, openModal } = useUI();
   const editorScrollRef = useRef<HTMLDivElement | null>(null);
+  const postQuery = postDetailQuery(postId);
 
-  const { data: result } = useQuery<
-    QueryResponse<
-      Post & {
-        tag: Tag[];
-        images: Image[];
-        videos: Video[];
-        collection: { id: string; slug: string } | null;
-      }
-    >
-  >({
-    queryKey: ["post", postId],
-    queryFn: () => fetchPostContentByPostId(postId!),
+  const { data: result } = useQuery({
+    ...postQuery,
     enabled: isValidPostId,
   });
 
@@ -228,7 +212,7 @@ export default function WriteClient({ postId }: { postId: string }) {
     );
 
     if (isValidPostId) {
-      queryClient.invalidateQueries({ queryKey: ["post", postId] });
+      queryClient.invalidateQueries({ queryKey: postQuery.queryKey });
     }
     queryClient.invalidateQueries({ queryKey: ["temp"], exact: true });
     openToast(false, "임시저장을 완료하였습니다.", 1);
@@ -253,7 +237,7 @@ export default function WriteClient({ postId }: { postId: string }) {
 
   const removePostFromCollection = (collectionId: string, postId: string) => {
     queryClient.setQueryData<QueryResponse<Collection>>(
-      ["collections", collectionId],
+      collectionDetailKey(collectionId),
       (old) => {
         if (!old) return old;
 
@@ -277,14 +261,14 @@ export default function WriteClient({ postId }: { postId: string }) {
       }
     );
     queryClient.invalidateQueries({
-      queryKey: ["collections", collectionId],
+      queryKey: collectionDetailKey(collectionId),
       refetchType: "active",
     });
   };
 
   const appendPostToCollection = (collectionId: string, post: Post) => {
     queryClient.setQueryData<QueryResponse<Collection>>(
-      ["collections", collectionId],
+      collectionDetailKey(collectionId),
       (old) => {
         if (!old) return old;
 
@@ -312,7 +296,7 @@ export default function WriteClient({ postId }: { postId: string }) {
       }
     );
     queryClient.invalidateQueries({
-      queryKey: ["collections", collectionId],
+      queryKey: collectionDetailKey(collectionId),
       refetchType: "active",
     });
   };
@@ -330,7 +314,7 @@ export default function WriteClient({ postId }: { postId: string }) {
     if (!collectionId) return;
 
     queryClient.setQueryData<QueryResponse<Collection>>(
-      ["collections", collectionId],
+      collectionDetailKey(collectionId),
       (old) => {
         if (!old) return old;
 
@@ -358,7 +342,7 @@ export default function WriteClient({ postId }: { postId: string }) {
       }
     );
     queryClient.invalidateQueries({
-      queryKey: ["collections", collectionId],
+      queryKey: collectionDetailKey(collectionId),
       refetchType: "active",
     });
   }
@@ -523,7 +507,6 @@ export default function WriteClient({ postId }: { postId: string }) {
 
     const preview = extractPreview();
     const imageIds = getFormatImagesId(state.content);
-    const videoIds = getFormatVideosId(state.content);
     let popupResult: WriteModalResult = {
       thumbnail: null,
       collection: null,
@@ -546,9 +529,6 @@ export default function WriteClient({ postId }: { postId: string }) {
     const { thumbnail, collection } = popupResult;
 
     const filteredImages = state.images.filter((img) => imageIds.includes(img.imageId));
-    const filteredVideos = state.videos.filter((video) =>
-      videoIds.includes(video.streamId)
-    );
 
     const mutate = isValidPostId ? updateMuate : writeMutate;
     const collecionData = collection ? collection.split(",") : null;
@@ -560,7 +540,6 @@ export default function WriteClient({ postId }: { postId: string }) {
       thumbnail,
       collection: collecionData ? { id: collecionData[0], slug: collecionData[1] } : null,
       images: process.env.NEXT_PUBLIC_DEMO ? state.images : filteredImages,
-      videos: process.env.NEXT_PUBLIC_DEMO ? state.videos : filteredVideos,
       ...(isValidPostId ? { slug: state.slug } : { slug: createSlug(state.title) }),
     });
   };

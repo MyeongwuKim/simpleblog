@@ -11,9 +11,9 @@ import {
 } from "@/app/hooks/useUtil";
 import { useUI } from "../providers/uiProvider";
 import { useMutation } from "@tanstack/react-query";
-import { Image, Video } from "@prisma/client";
+import { Image } from "@prisma/client";
 import { useWrite } from "@/app/write/writeClient";
-import { DragFileType, useGlobalDragDrop } from "@/app/hooks/useDnD";
+import { useGlobalDragDrop } from "@/app/hooks/useDnD";
 
 interface IToolBar {
   theme: string | undefined;
@@ -21,16 +21,14 @@ interface IToolBar {
 }
 
 const MAX_IMAGE_FILE_BYTES = 10 * 1024 * 1024;
-const STREAM_READY_MAX_RETRY = 15;
-const STREAM_READY_INTERVAL_MS = 2000;
 
+/** 마크다운 편집 명령을 적용하고, 선택하거나 끌어다 놓은 이미지를 본문에 삽입한다. */
 const ToolBar: NextPage<IToolBar> = (props) => {
   const { editorView } = props;
   const { dispatch, state } = useWrite();
   const { openToast } = useUI();
   const { watch, register, setValue } = useForm();
   const imageFile = watch("image");
-  const videoFile = watch("video");
 
   const imageMutate = useMutation<
     QueryResponse<Image>,
@@ -52,31 +50,6 @@ const ToolBar: NextPage<IToolBar> = (props) => {
         type: "SET_FORM",
         payload: {
           images: [...state.images, res.data],
-        },
-      });
-    },
-    onError: (error) => openToast(true, error.message, 1),
-  });
-
-  const videoMutate = useMutation<QueryResponse<Video>, Error, { streamId: string }>({
-    mutationFn: async (formData) => {
-      const result = await (
-        await fetch("/api/video", {
-          method: "POST",
-          body: JSON.stringify({ ...formData }),
-        })
-      ).json();
-      if (!result.ok) throw new Error(result.error);
-      return result;
-    },
-    onSuccess: (res) => {
-      const exists = state.videos.some((video) => video.streamId === res.data.streamId);
-      if (exists) return;
-
-      dispatch({
-        type: "SET_FORM",
-        payload: {
-          videos: [...state.videos, res.data],
         },
       });
     },
@@ -211,142 +184,18 @@ const ToolBar: NextPage<IToolBar> = (props) => {
     }
   }, [imageFile, onUploadImgEvt, setValue]);
 
-  const onUploadVideoEvt = useCallback(
-    async (file: File) => {
-      if (!editorView) return;
-
-      const line = editorView.state.doc.lineAt(
-        editorView.state.selection.main.from
-      )!;
-      const startCaret = editorView.state.selection.ranges[0].from - line.from;
-      const endCaret =
-        editorView.state.selection.ranges[0].to -
-        editorView.state.selection.ranges[0].from;
-      const cutStr = line?.text.substring(startCaret, startCaret + endCaret);
-
-      const pendingToken = `업로드중-비디오-${Date.now()}`;
-      const pendingText = `[${cutStr!.length > 0 ? cutStr : "업로드중 비디오"}](${pendingToken})`;
-      const tr = editorView.state.update(
-        editorView.state.replaceSelection(pendingText)
-      );
-      editorView.dispatch(tr);
-
-      try {
-        const streamMeta = await (
-          await fetch("/api/stream-upload", { method: "POST" })
-        ).json();
-
-        if (!streamMeta?.ok || !streamMeta?.uploadURL || !streamMeta?.uid) {
-          throw new Error(
-            streamMeta?.error ?? "비디오 업로드 URL 생성에 실패하였습니다."
-          );
-        }
-
-        const form = new FormData();
-        form.append(
-          "file",
-          file,
-          `${process.env.NODE_ENV}_simpleblog_video_${timeStamp()}`
-        );
-
-        const uploadRes = await fetch(streamMeta.uploadURL, {
-          method: "POST",
-          body: form,
-        });
-
-        if (!uploadRes.ok) {
-          throw new Error("비디오 업로드에 실패하였습니다.");
-        }
-
-        let ready = false;
-        for (let i = 0; i < STREAM_READY_MAX_RETRY; i += 1) {
-          const status = await (
-            await fetch(`/api/stream-upload?uid=${streamMeta.uid}`, {
-              method: "GET",
-              cache: "no-store",
-            })
-          ).json();
-
-          if (status?.ok && status?.readyToStream) {
-            ready = true;
-            break;
-          }
-
-          await new Promise((resolve) =>
-            setTimeout(resolve, STREAM_READY_INTERVAL_MS)
-          );
-        }
-
-        if (!ready) {
-          throw new Error(
-            "비디오 인코딩중입니다. 잠시 후 다시 시도해주세요."
-          );
-        }
-
-        await videoMutate.mutateAsync({ streamId: streamMeta.uid });
-
-        const streamUrl = `https://iframe.videodelivery.net/${streamMeta.uid}`;
-        const cursor = new SearchCursor(editorView.state.doc, pendingText);
-        cursor.next();
-
-        editorView.dispatch({
-          changes: {
-            from: cursor.value.from,
-            to: cursor.value.to,
-            insert: `![video](${streamUrl})`,
-          },
-        });
-      } catch (e: unknown) {
-        const cursor = new SearchCursor(editorView.state.doc, pendingText);
-        cursor.next();
-        editorView.dispatch({
-          changes: {
-            from: cursor.value.from,
-            to: cursor.value.to,
-            insert: "",
-          },
-        });
-
-        const message =
-          e instanceof Error
-            ? e.message
-            : "비디오 업로드중 실패하였습니다";
-        openToast(true, message, 1);
-      }
-    },
-    [editorView, openToast, videoMutate]
-  );
-
-  useEffect(() => {
-    if (videoFile && videoFile.length > 0) {
-      const file: File = videoFile[0];
-      onUploadVideoEvt(file);
-      setValue("video", "");
-    }
-  }, [onUploadVideoEvt, setValue, videoFile]);
-
   const onDropFile = useCallback(
     (file: File) => {
       if (file.type.startsWith("image/")) {
         onUploadImgEvt(file);
         return;
       }
-      if (file.type.startsWith("video/")) {
-        onUploadVideoEvt(file);
-        return;
-      }
-      openToast(true, "이미지 또는 비디오 파일만 업로드 가능합니다.", 1);
+      openToast(true, "이미지 파일만 업로드할 수 있습니다.", 1);
     },
-    [onUploadImgEvt, onUploadVideoEvt, openToast]
+    [onUploadImgEvt, openToast]
   );
 
-  const { isDragging, dragType } = useGlobalDragDrop(onDropFile);
-
-  const getDragLabel = (type: DragFileType) => {
-    if (type === "image") return "이미지 파일 드롭하여 업로드";
-    if (type === "video") return "비디오 파일 드롭하여 업로드";
-    return "파일을 드롭하여 업로드";
-  };
+  const isDragging = useGlobalDragDrop(onDropFile);
 
   const onLinkEvt = () => {
     if (!editorView) return;
@@ -652,29 +501,6 @@ const ToolBar: NextPage<IToolBar> = (props) => {
             accept="image/*"
           />
         </label>
-        <label
-          htmlFor="video" title="동영상 삽입"
-          className="cursor-pointer flex items-center w-8 h-8 relative hover:dark:bg-zinc-800 hover:bg-slate-200"
-        >
-          <svg
-            stroke="currentColor"
-            fill="currentColor"
-            strokeWidth="0"
-            viewBox="0 0 24 24"
-            className="m-auto w-12 h-8"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            <path d="M17 10.5V6c0-1.1-.9-2-2-2H5C3.9 4 3 4.9 3 6v12c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2v-4.5l4 4v-11l-4 4z" />
-          </svg>
-          <input
-            {...register("video")}
-            id="video"
-            aria-label="동영상 삽입"
-            type="file"
-            className="hidden"
-            accept="video/mp4,video/webm,video/quicktime"
-          />
-        </label>
       </div>
       <div
         className={`fixed w-full h-full dark:bg-[rgba(0,0,0,0.4)] invisible
@@ -683,30 +509,17 @@ const ToolBar: NextPage<IToolBar> = (props) => {
       >
         <div className="w-full h-full flex items-center justify-center">
           <div className="opacity-70 rounded-xl border border-border1 bg-background1 px-8 py-6 flex flex-col items-center gap-3">
-            {dragType === "video" ? (
-              <svg
-                stroke="currentColor"
-                fill="currentColor"
-                strokeWidth="0"
-                viewBox="0 0 24 24"
-                className="w-14 h-14 text-text3"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <path d="M17 10.5V6c0-1.1-.9-2-2-2H5C3.9 4 3 4.9 3 6v12c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2v-4.5l4 4v-11l-4 4z" />
-              </svg>
-            ) : (
-              <svg
-                stroke="currentColor"
-                fill="currentColor"
-                strokeWidth="0"
-                viewBox="0 0 24 24"
-                className="w-14 h-14 text-text3"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"></path>
-              </svg>
-            )}
-            <span className="text-text2 text-sm">{getDragLabel(dragType)}</span>
+            <svg
+              stroke="currentColor"
+              fill="currentColor"
+              strokeWidth="0"
+              viewBox="0 0 24 24"
+              className="w-14 h-14 text-text3"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"></path>
+            </svg>
+            <span className="text-text2 text-sm">이미지 파일을 드롭하여 업로드</span>
           </div>
         </div>
       </div>

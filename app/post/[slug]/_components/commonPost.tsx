@@ -11,20 +11,18 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { Image as ImageType, Post, Tag } from "@prisma/client";
+import { Collection, Image as ImageType, Post, Tag } from "@prisma/client";
 import { formateDate, getDeliveryDomain } from "@/app/hooks/useUtil";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 
-import {
-  fetchPostContentByPostId,
-  fetchSiblingPost,
-} from "@/app/lib/fetchers/post";
+import { fetchSiblingPost } from "@/app/lib/fetchers/post";
+import { collectionPostsQuery } from "@/app/lib/queries/collections";
+import { postDetailQuery } from "@/app/lib/queries/post";
 
 import { useSession } from "next-auth/react";
 
 import Image from "next/image";
-import { fetchCollectionPostList } from "@/app/lib/fetchers/collections";
 import {
   IoChevronBack,
   IoChevronDown,
@@ -55,13 +53,20 @@ const PostSide = dynamic(() => import("./postSide"), {
   loading: () => null,
 });
 
-/** 글 상세의 조회·본문·컬렉션 이동·인접 글을 조합한다. 작성자에게는 기존 수정·삭제·통계 기능을 제공한다. */
-export default function CommonPost({ postId }: { postId: string }) {
+interface CommonPostProps {
+  postId: string;
+  /** 페이지가 조회한 현재 컬렉션 연결. null이면 컬렉션 목록을 표시하지 않는다. */
+  collection: Pick<Collection, "id" | "slug"> | null;
+}
+
+/** 글 본문과 인접 글을 조회하고, 페이지에서 받은 연결로 컬렉션 목록을 표시한다. */
+export default function CommonPost({ postId, collection }: CommonPostProps) {
   const { data: session } = useSession();
   const queryClient = useQueryClient();
   const route = useRouter();
   const { openToast } = useUI();
   const hasTrackedViewRef = useRef(false);
+  const postQuery = postDetailQuery(postId);
   //POST DELETE
   const { mutate, isPending } = useMutation<
     QueryResponse<{ post: Post; tag: Tag[] }>,
@@ -124,7 +129,7 @@ export default function CommonPost({ postId }: { postId: string }) {
       // 해당 post 상세 캐시 제거
       openToast(false, "성공적으로 삭제하였습니다.", 1);
       route.replace("/");
-      queryClient.setQueryData(["post", postId], undefined);
+      queryClient.setQueryData(postQuery.queryKey, undefined);
       queryClient.invalidateQueries({ queryKey: ["post"], exact: true });
       queryClient.invalidateQueries({ queryKey: ["tag"] });
     },
@@ -161,20 +166,8 @@ export default function CommonPost({ postId }: { postId: string }) {
     data: postData,
     isLoading: isPostLoading,
     isError: postError,
-  } = useQuery<
-    QueryResponse<
-      Post & {
-        tag: Tag[];
-        images: ImageType[];
-        collection: { id: string; slug: string } | null;
-        thumbData: { width: number; height: number } | null;
-      }
-    >
-  >({
-    queryKey: ["post", postId],
-    queryFn: () => {
-      return fetchPostContentByPostId(postId);
-    },
+  } = useQuery({
+    ...postQuery,
     staleTime: 600 * 1000,
   });
 
@@ -215,11 +208,11 @@ export default function CommonPost({ postId }: { postId: string }) {
         />
         <PostSide headRef={headRef} content={postData.data.content} />
 
-        {postData.data.collectionId && postData.data.collection && (
+        {collection && (
           <CollectionListBox
-            postId={postData.data.id}
-            collectionId={postData.data.collectionId}
-            slug={postData.data.collection.slug}
+            postId={postId}
+            collectionId={collection.id}
+            slug={collection.slug}
           />
         )}
 
@@ -251,7 +244,7 @@ export function PostBody({
   content: string;
   thumbnail: string | null;
   images: ImageType[];
-  thumbData: { width: number; height: number } | null;
+  thumbData: Pick<ImageType, "width" | "height"> | null;
 }) {
   const getFirstImageUrlFromMarkdown = (markdown: string) => {
     const match = markdown.match(/!\[[^\]]*\]\((https?:\/\/[^\s)]+)\)/);
@@ -294,7 +287,7 @@ export function PostBody({
 
 interface HeadProps {
   title: string;
-  tag: Tag[];
+  tag: Pick<Tag, "body">[];
   createdAt: Date;
   postId: string;
   mutate: UseMutateFunction;
@@ -375,18 +368,11 @@ function CollectionListBox({
   slug: string;
   postId: string;
 }) {
-  type CollectionPostListItem = Pick<Post, "id" | "title" | "slug">;
   const {
     data: collectionData,
     isLoading,
     isError,
-  } = useQuery<
-    QueryResponse<{ title: string; items: CollectionPostListItem[] }>
-  >({
-    queryKey: ["collections", collectionId],
-    queryFn: () => fetchCollectionPostList(collectionId),
-    staleTime: 600 * 1000,
-  });
+  } = useQuery(collectionPostsQuery(collectionId));
   const { collectionOpen, setCollectionOpen } = usePostDetailContext();
 
   const route = useRouter();

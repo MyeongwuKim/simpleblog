@@ -1,5 +1,5 @@
 import { db } from "@/app/lib/db";
-import { fetchCollectionDetail } from "@/app/lib/fetchers/collections";
+import { collectionDetailQuery } from "@/app/lib/queries/collections";
 import NotFound from "@/app/not-found";
 import CollectionsBody from "@/app/collections/_components/collectionsBody";
 import {
@@ -45,11 +45,7 @@ export default async function CollectionDetail({ params }: PageProps) {
   if (!colletionData) {
     return <NotFound />;
   }
-  await queryClient.prefetchQuery({
-    queryKey: ["collections", colletionData.id],
-    queryFn: () => fetchCollectionDetail(colletionData.id),
-    staleTime: 600 * 1000,
-  });
+  await queryClient.prefetchQuery(collectionDetailQuery(colletionData.id));
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>

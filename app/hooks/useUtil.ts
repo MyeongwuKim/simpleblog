@@ -79,26 +79,6 @@ export const getFormatImagesId = (content: string): string[] => {
   return imagesIdArr;
 };
 
-export const getFormatVideosId = (content: string): string[] => {
-  const videoIdArr: string[] = [];
-  if (process.env.NEXT_PUBLIC_DEMO) return videoIdArr;
-
-  const iframeRegex = /!\[[^\]]*\]\(https:\/\/iframe\.videodelivery\.net\/([^)\/\s]+)\)/g;
-  let iframeMatch: RegExpExecArray | null;
-  while ((iframeMatch = iframeRegex.exec(content)) !== null) {
-    videoIdArr.push(iframeMatch[1]);
-  }
-
-  const streamRegex =
-    /!\[[^\]]*\]\(https:\/\/[^)\s]*cloudflarestream\.com\/([^)\/\s]+)(?:\/iframe)?\)/g;
-  let streamMatch: RegExpExecArray | null;
-  while ((streamMatch = streamRegex.exec(content)) !== null) {
-    videoIdArr.push(streamMatch[1]);
-  }
-
-  return [...new Set(videoIdArr)];
-};
-
 const getErrorMessage = (error: unknown): string => {
   if (error instanceof Error) return error.message;
   if (typeof error === "string") return error;
