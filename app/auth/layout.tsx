@@ -13,12 +13,9 @@ export default function RootLayout({
 }>) {
   return (
     <SessionBoundary>
-      <div
-        className="Z-[99] fixed left-0 top-0 w-full h-full bg-white dark:bg-[rgb(18,18,18)]
-    flex items-center justify-center"
-      >
+      <main className="archive-auth-layout">
         {children}
-      </div>
+      </main>
     </SessionBoundary>
   );
 }

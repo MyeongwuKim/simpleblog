@@ -2,13 +2,16 @@
 import { Dropdown, DropdownItem } from "flowbite-react";
 import { DropdownType } from "./dropdownType";
 import { memo } from "react";
+import { FiChevronDown } from "react-icons/fi";
 
 interface BoxProps<T = string> extends DropdownType<T> {
   boxSize?: string;
   value: T;
+  fieldLabel?: string;
+  disabled?: boolean;
 }
 
-const DropdownBox = ({ items, clickEvt, value }: BoxProps) => {
+const DropdownBox = ({ items, clickEvt, value, fieldLabel, disabled }: BoxProps) => {
   const selected = items.find((item) => item.value === value) ?? items[0];
 
   return (
@@ -33,6 +36,8 @@ const DropdownBox = ({ items, clickEvt, value }: BoxProps) => {
       }}
       label={selected.content}
       inline
+      disabled={disabled}
+      renderTrigger={fieldLabel ? () => <button type="button" className="archive-select-trigger" disabled={disabled} aria-label={`${fieldLabel}: ${selected.content}`}><span className="archive-select-copy"><span className="archive-field-caption">{fieldLabel}</span><span>{selected.content}</span></span><FiChevronDown aria-hidden="true" /></button> : undefined}
     >
       {items.map(({ content, icon, value }, i) => (
         <DropdownItem
@@ -58,7 +63,7 @@ export default memo(DropdownBox, (prev, next) => {
   if (prev.value !== next.value) return false;
   if (prev.items !== next.items) return false;
   if (prev.clickEvt !== next.clickEvt) return false;
-  if (prev.boxSize !== next.boxSize) return false;
+  if (prev.boxSize !== next.boxSize || prev.fieldLabel !== next.fieldLabel || prev.disabled !== next.disabled) return false;
 
   return true;
 });

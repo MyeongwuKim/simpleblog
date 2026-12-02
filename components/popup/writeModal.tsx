@@ -5,9 +5,8 @@ import { useRef, useState } from "react";
 import {
   getCloudflareImageErrorMessage,
   getDeliveryDomain,
-  timeStamp,
 } from "@/app/hooks/useUtil";
-import { Image as ImageType } from "@prisma/client";
+import { uploadPostImage } from "@/app/lib/fetchers/uploadPostImage";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import DefButton from "../ui/buttons/defButton";
 import UploadButton from "../ui/buttons/uploadButton";
@@ -23,8 +22,7 @@ import type { ModalComponentProps } from "./modalRegistry";
 import { useUI } from "../providers/uiProvider";
 
 type WriteModalProps = ModalComponentProps<"WRITE">;
-const MAX_IMAGE_FILE_BYTES = 10 * 1024 * 1024;
-
+/** 발행 전 썸네일을 미리 보고 등록된 이미지 ID와 선택한 컬렉션을 작성 화면에 돌려준다. */
 export default function WriteModal({
   onClose,
   preview,
@@ -40,125 +38,25 @@ export default function WriteModal({
     collection
   );
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [writeThumbnail, setWriteThumbnail] = useState<string | null>(
-    thumbnail && getDeliveryDomain(thumbnail, "thumbnail")
+  const [savedThumbnail, setSavedThumbnail] = useState(() =>
+    thumbnail ? { imageId: thumbnail, url: getDeliveryDomain(thumbnail, "thumbnail") } : null
   );
+  const [uploadPreview, setUploadPreview] = useState<string | null>(null);
+  const writeThumbnail = uploadPreview ?? savedThumbnail?.url;
 
-  const extractThumbnail = () => {
-    let thumb: string | null = null;
-    if (process.env.NEXT_PUBLIC_DEMO) {
-      const demoThumb = writeThumbnail?.match(
-        /https:\/\/picsum\.photos\/[^\)\s]+/
-      );
-      thumb = demoThumb ? demoThumb[0] : null;
-    } else {
-      const realThumb = writeThumbnail?.match(
-        /imagedelivery\.net\/[^\/]+\/([^\/]+)/
-      );
-      thumb = realThumb ? realThumb[1] : null;
-    }
-    return thumb;
-  };
-
-  const imageMutate = useMutation<
-    QueryResponse<ImageType>,
-    Error,
-    { imageId: string; width?: number; height?: number }
-  >({
-    mutationFn: async (formData) => {
-      const result = await (
-        await fetch("/api/image", {
-          method: "POST",
-          body: JSON.stringify({ ...formData }),
-        })
-      ).json();
-      if (!result.ok) throw new Error(result.error);
-      return result;
-    },
-  });
-
+  /** 새 이미지가 등록되면 썸네일을 교체한다. 실패하면 기존 썸네일로 돌아간다. */
   const handleFileSelect = async (file: File | null) => {
-    const getImageSize = (
-      file: File
-    ): Promise<{ width: number; height: number }> =>
-      new Promise((resolve, reject) => {
-        const objectUrl = URL.createObjectURL(file);
-        const img = new window.Image();
+    if (!file || uploading) return;
 
-        img.onload = () => {
-          resolve({
-            width: img.naturalWidth,
-            height: img.naturalHeight,
-          });
-          URL.revokeObjectURL(objectUrl);
-        };
-
-        img.onerror = () => {
-          URL.revokeObjectURL(objectUrl);
-          reject(new Error("이미지 크기를 읽을 수 없습니다."));
-        };
-
-        img.src = objectUrl;
-      });
-
-    if (file) {
-      if (file.size > MAX_IMAGE_FILE_BYTES) {
-        openToast(
-          true,
-          "파일 용량이 너무 큽니다. 10MB 이하 이미지로 업로드해주세요.",
-          1
-        );
-        return;
-      }
-      setUploading(true);
-      const previewUrl = URL.createObjectURL(file);
-      setWriteThumbnail(previewUrl);
-
-      if (process.env.NEXT_PUBLIC_DEMO) {
-        const randomImg = `https://picsum.photos/seed/${Date.now()}/600/400`;
-        setWriteThumbnail(randomImg);
-        await imageMutate.mutateAsync({ imageId: randomImg });
-        setUploading(false);
-        return;
-      }
-      try {
-        //원본 이미지의 넓이 높이 추출
-        const { width, height } = await getImageSize(file);
-
-        const uploadMeta = await (
-          await fetch(`/api/upload`, { method: "POST" })
-        ).json();
-        if (!uploadMeta?.ok || !uploadMeta?.uploadURL) {
-          throw new Error(uploadMeta?.error ?? "이미지 업로드 URL 생성에 실패하였습니다.");
-        }
-
-        const form = new FormData();
-        form.append(
-          "file",
-          file,
-          `${process.env.NODE_ENV}_simpleblog_${timeStamp()}`
-        );
-
-        const uploadRes = await fetch(uploadMeta.uploadURL, {
-          method: "POST",
-          body: form,
-        });
-        const uploadJson = await uploadRes.json();
-        const id = uploadJson?.result?.id as string | undefined;
-        if (!uploadRes.ok || !id) {
-          throw new Error(
-            uploadJson?.errors?.[0]?.message ??
-              "Cloudflare 이미지 업로드에 실패하였습니다."
-          );
-        }
-
-        await imageMutate.mutateAsync({ imageId: id, width, height });
-        setWriteThumbnail(getDeliveryDomain(id, "public"));
-        setUploading(false);
-      } catch (e: unknown) {
-        setUploading(false);
-        openToast(true, getCloudflareImageErrorMessage(e), 1);
-      }
+    setUploading(true);
+    try {
+      const { imageId } = await uploadPostImage(file, setUploadPreview);
+      setSavedThumbnail({ imageId, url: getDeliveryDomain(imageId, "public") });
+    } catch (error: unknown) {
+      openToast(true, getCloudflareImageErrorMessage(error), 1);
+    } finally {
+      setUploadPreview(null);
+      setUploading(false);
     }
   };
 
@@ -195,22 +93,29 @@ export default function WriteModal({
                   type="file"
                   accept="image/*"
                   className="hidden"
-                  onChange={(e) =>
-                    handleFileSelect(e.target.files?.[0] ?? null)
-                  }
+                  disabled={uploading}
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0] ?? null;
+                    event.currentTarget.value = "";
+                    void handleFileSelect(file);
+                  }}
                 />
                 <div className="relative w-full mb-4 flex justify-end gap-2 [&_span]:text-lg [&_span]:text-text3">
                   {writeThumbnail && (
                     <>
                       <span
                         className="cursor-pointer"
-                        onClick={() => fileInputRef.current?.click()}
+                        onClick={() => {
+                          if (!uploading) fileInputRef.current?.click();
+                        }}
                       >
                         수정
                       </span>
                       <span
                         className="cursor-pointer"
-                        onClick={() => setWriteThumbnail(null)}
+                        onClick={() => {
+                          if (!uploading) setSavedThumbnail(null);
+                        }}
                       >
                         제거
                       </span>
@@ -326,7 +231,7 @@ export default function WriteModal({
                   disabled={uploading}
                   onClickEvt={() =>
                     onClose({
-                      thumbnail: extractThumbnail(),
+                      thumbnail: savedThumbnail?.imageId ?? null,
                       collection: collectionData,
                     })
                   }

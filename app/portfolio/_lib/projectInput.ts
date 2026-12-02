@@ -1,0 +1,64 @@
+import type { PortfolioProject } from "../projects";
+
+export type PortfolioInput = Omit<PortfolioProject, "id"> & { isPublished: boolean };
+export const MAX_PORTFOLIO_FRAMES = 6;
+export const MAX_PORTFOLIO_HIGHLIGHTS = 8;
+export const MAX_PORTFOLIO_IMAGE_BYTES = 4 * 1024 * 1024;
+export const MAX_DEMO_IMAGE_BYTES = 1024 * 1024;
+
+export class PortfolioValidationError extends Error {}
+const record = (value: unknown): Record<string, unknown> => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new PortfolioValidationError("프로젝트 정보가 올바르지 않습니다.");
+  return value as Record<string, unknown>;
+};
+function text(value: unknown, label: string, max: number, required = true) {
+  if (typeof value !== "string") throw new PortfolioValidationError(`${label}을 입력해주세요.`);
+  const result = value.trim();
+  if ((required && !result) || result.length > max) throw new PortfolioValidationError(`${label}은 ${required ? "1~" : "최대 "}${max}자로 입력해주세요.`);
+  return result;
+}
+function httpsUrl(value: string) {
+  try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password; } catch { return false; }
+}
+function localAsset(value: string) { return /^\/portfolio\/[\w./-]+$/.test(value) && !value.split("/").includes(".."); }
+
+/** 미디어 주소는 HTTPS와 기존 정적 표지, 데모의 제한된 이미지 데이터만 허용한다. */
+function imageUrl(value: unknown, label: string, isDemo: boolean) {
+  const address = text(value, label, isDemo ? Math.ceil(MAX_DEMO_IMAGE_BYTES / 3) * 4 + 50 : 2000);
+  if (httpsUrl(address) || localAsset(address) || (isDemo && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(address))) return address;
+  throw new PortfolioValidationError(`${label}은 HTTPS 주소 또는 업로드한 이미지여야 합니다.`);
+}
+function link(value: unknown, label: string) {
+  const address = text(value ?? "", label, 2000, false);
+  if (!address || httpsUrl(address) || /^\/(?!\/)[^\\\s]*$/.test(address)) return address;
+  throw new PortfolioValidationError(`${label}은 HTTPS 주소를 입력해주세요.`);
+}
+
+/** 요청 본문을 실제 전시 데이터로 검증·정규화한다. 임의 ID나 실행 가능한 URL은 저장하지 않는다. */
+export function parsePortfolioInput(value: unknown, isDemo = false): PortfolioInput {
+  const input = record(value);
+  const media = record(input.media);
+  if (input.kind !== "web" && input.kind !== "mobile") throw new PortfolioValidationError("프로젝트 유형을 선택해주세요.");
+  if (typeof input.isPublished !== "boolean") throw new PortfolioValidationError("공개 여부를 선택해주세요.");
+  if (!Array.isArray(input.stack) || input.stack.length > 12) throw new PortfolioValidationError("기술 스택은 최대 12개입니다.");
+  if (!Array.isArray(media.frames) || media.frames.length > MAX_PORTFOLIO_FRAMES) throw new PortfolioValidationError("상세 화면은 최대 6개입니다.");
+  if (!Array.isArray(input.highlights) || input.highlights.length > MAX_PORTFOLIO_HIGHLIGHTS) throw new PortfolioValidationError("주요 기능은 최대 8개입니다.");
+  const video = text(media.video ?? "", "미리보기 영상 주소", 2000, false);
+  if (video && !httpsUrl(video) && !localAsset(video)) throw new PortfolioValidationError("영상은 HTTPS 주소를 입력해주세요.");
+  return {
+    name: text(input.name, "프로젝트 이름", 80), kind: input.kind,
+    description: text(input.description, "프로젝트 소개", 1500),
+    stack: [...new Set(input.stack.map((item) => text(item, "기술 스택", 40)))],
+    href: link(input.href, "서비스 주소"), isPublished: input.isPublished,
+    media: { poster: imageUrl(media.poster, "대표 이미지", isDemo), ...(video ? { video } : {}), frames: media.frames.map((item) => {
+      const frame = record(item);
+      return { label: text(frame.label, "화면 이름", 80), src: imageUrl(frame.src, "상세 이미지", isDemo), ...(frame.galleryPoster ? { galleryPoster: imageUrl(frame.galleryPoster, "갤러리 이미지", isDemo) } : {}) };
+    }) },
+    highlights: input.highlights.map((item) => { const highlight = record(item); return { title: text(highlight.title, "기능 이름", 80), description: text(highlight.description, "기능 설명", 500) }; }),
+  };
+}
+
+/** 저장된 프로젝트 ID 형식만 허용한다. 정적 북마크블로그 ID는 처음 수정할 때 그대로 사용한다. */
+export function isPortfolioId(id: unknown): id is string {
+  return typeof id === "string" && (id === "simpleblog" || /^[a-f0-9-]{36}$/i.test(id));
+}

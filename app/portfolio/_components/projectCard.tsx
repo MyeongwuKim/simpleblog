@@ -1,0 +1,39 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
+import { FiArrowUpRight } from "react-icons/fi";
+import { getProjectPreviewImages, type PortfolioProject } from "../projects";
+import PortfolioPreviewImages from "./portfolioPreviewImages";
+
+interface ProjectCardProps { project: PortfolioProject; priority: boolean; onOpen: () => void; }
+
+/** 마우스 호버 또는 키보드 포커스 동안 이미지가 순서대로 전환된다. 종료하면 표지로 복귀하며 영상 파일은 재생하지 않는다. */
+export default function ProjectCard({ project, priority, onOpen }: ProjectCardProps) {
+  const reducedMotion = useReducedMotion();
+  const images = useMemo(() => getProjectPreviewImages(project), [project]);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  function stopPreview() { setHovered(false); setFocused(false); }
+
+  return (
+    <motion.article className="portfolio-gallery-card" layoutId={reducedMotion ? undefined : `portfolio-card-${project.id}`}
+      onPointerEnter={(event) => { if (event.pointerType === "mouse" || event.pointerType === "pen") setHovered(true); }}
+      onPointerLeave={() => setHovered(false)}
+      transition={{ layout: { duration: reducedMotion ? 0 : .42, ease: [.16, 1, .3, 1] } }}>
+      <div className="portfolio-card-media"><PortfolioPreviewImages images={images} alt={`${project.name} 미리보기 화면`} priority={priority} active={hovered || focused} /></div>
+      <div className="portfolio-card-copy">
+        <div>
+          <p className="portfolio-card-kind">{project.kind === "web" ? "웹 프로젝트" : "모바일 프로젝트"}</p>
+          <h2>{project.name}</h2>
+          <p className="portfolio-card-description">{project.description}</p>
+          <ul className="portfolio-card-technologies" aria-label="기술 스택">{project.stack.slice(0, 3).map((item) => <li key={item}>{item}</li>)}</ul>
+        </div>
+        <span className="portfolio-card-arrow" aria-hidden="true"><FiArrowUpRight /></span>
+      </div>
+      <button className="portfolio-card-trigger" type="button" aria-label={`${project.name} 상세 보기`} aria-haspopup="dialog"
+        onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) setFocused(true); }}
+        onBlur={() => setFocused(false)} onClick={() => { stopPreview(); onOpen(); }} />
+    </motion.article>
+  );
+}

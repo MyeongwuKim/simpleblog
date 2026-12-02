@@ -2,7 +2,7 @@
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import DefButton from "../buttons/defButton";
-import LabelButton from "../buttons/labelButton";
+import { FiUser, FiEdit2 } from "react-icons/fi";
 import {
   getCloudflareImageErrorMessage,
   getDeliveryDomain,
@@ -14,6 +14,7 @@ import { useProfileMutate } from "./query";
 
 const MAX_IMAGE_FILE_BYTES = 10 * 1024 * 1024;
 
+/** 프로필 사진, 제목, 한 줄 소개를 표시하고 기존 업로드·편집·저장 동작을 제공한다. */
 export default function IntroCard({
   title,
   pImg,
@@ -53,6 +54,7 @@ export default function IntroCard({
       <EditIntro
         _title={title || ""}
         _intro={introduce || ""}
+        onCancel={() => setIsEdit(false)}
         onConfirm={({ title, intro }) => {
           mutate({ form: "intro", title, introduce: intro });
           setIsEdit(false);
@@ -147,102 +149,45 @@ export default function IntroCard({
   };
 
   return (
-    <div className="w-full h-full flex flex-row flex-auto max-sm:flex-col sm:mb-10">
-      <div className="flex flex-col items-center pr-8">
-        <div className="w-[128px] h-[192px] rounded-md relative mb-4 overflow-hidden flex items-center justify-center ">
-          {profileImg ? (
-            <Image
-              sizes="100vw, 400px"
-              className="w-full h-full object-cover"
-              src={profileImg}
-              alt="profile"
-              fill
-            />
-          ) : uploading ? (
-            <span className="text-gray-500 text-sm">업로드 중...</span>
-          ) : (
-            <div className="w-full h-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center text-gray-500">
-              No Image
-            </div>
-          )}
+    <section className="archive-settings-card" aria-labelledby="profile-settings-title">
+      <header className="archive-settings-heading"><div><h2 id="profile-settings-title">프로필</h2><p>게시글 목록에 표시되는 작성자 정보입니다.</p></div></header>
+      <div className="archive-profile-editor">
+        <div className="archive-profile-photo">
+          <div className="archive-profile-preview">
+            {profileImg ? <Image src={profileImg} alt="프로필 사진" fill sizes="112px" className="object-cover" />
+              : uploading ? <span>업로드 중...</span> : <FiUser aria-hidden="true" />}
+          </div>
+          <div className="archive-profile-photo-actions">
+            <DefButton className="archive-settings-primary" btnColor="cyan" innerItem={uploading ? "업로드 중" : "이미지 업로드"} onClickEvt={handleUploadClick} disabled={uploading} />
+            <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
+            <button type="button" className="archive-settings-secondary" onClick={handleRemove} disabled={uploading || !profileImg}>이미지 제거</button>
+          </div>
         </div>
-
-        <div className="w-[140px] h-[40px] mb-4">
-          <DefButton
-            className="text-button1"
-            btnColor="cyan"
-            innerItem={uploading ? "업로드중.." : "업로드"}
-            onClickEvt={handleUploadClick}
-            disabled={uploading}
-          />
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={handleFileChange}
-          />
-        </div>
-
-        <div className="w-[140px] h-[40px]">
-          <DefButton
-            className="hover:bg-bg-page3"
-            btnColor="black"
-            innerItem="이미지 제거"
-            onClickEvt={handleRemove}
-            disabled={uploading}
-          />
-        </div>
+        <div className="archive-profile-fields">{isEdit ? renderMap.edit : renderMap.read}</div>
       </div>
-
-      <div className="border-r-[1px] border-border1 max-sm:border-b-[1px] max-sm:mt-6 max-sm:mb-6" />
-      <div className="sm:px-8 flex flex-auto flex-col gap-2">
-        {isEdit ? renderMap.edit : renderMap.read}
-      </div>
-    </div>
+    </section>
   );
 }
 
 function EditIntro({
   onConfirm,
+  onCancel,
   _intro,
   _title,
 }: {
   onConfirm: ({ title, intro }: { title: string; intro: string }) => void;
+  onCancel: () => void;
   _title: string;
   _intro: string;
 }) {
   const [title, setTitle] = useState<string>(_title);
   const [intro, setIntro] = useState<string>(_intro);
 
-  return (
-    <>
-      <InputField
-        size="md"
-        type="text"
-        maxLength={30}
-        className="h-[58px]"
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-      />
-      <InputField
-        size="md"
-        type="text"
-        maxLength={200}
-        className="min-h-[58px]"
-        value={intro}
-        onChange={(e) => setIntro(e.target.value)}
-      />
-      <div className="flex justify-end">
-        <DefButton
-          className="w-[80px] h-[40px] text-button1"
-          btnColor="cyan"
-          innerItem="확인"
-          onClickEvt={() => onConfirm({ title, intro })}
-        />
-      </div>
-    </>
-  );
+  return <div className="archive-settings-form">
+    <InputField label="블로그 제목" size="md" type="text" maxLength={30} value={title} onChange={(e) => setTitle(e.target.value)} />
+    <InputField label="한 줄 소개" size="md" type="text" maxLength={200} value={intro} onChange={(e) => setIntro(e.target.value)} />
+    <div className="archive-settings-form-actions"><button type="button" className="archive-settings-secondary" onClick={onCancel}>취소</button><DefButton className="archive-settings-primary" btnColor="cyan" innerItem="저장" onClickEvt={() => onConfirm({ title, intro })} /></div>
+  </div>;
 }
 
 function ReadIntro({
@@ -254,23 +199,9 @@ function ReadIntro({
   title: string;
   intro: string;
 }) {
-  return (
-    <>
-      <div className={`h-[58px] ${title.length <= 0 && "hidden"}`}>
-        <h1 className="text-text1 text-3xl">{title}</h1>
-      </div>
-      <div className={`h-[58px] ${title.length <= 0 && "hidden"}`}>
-        <p className="text-text2">{intro}</p>
-      </div>
-
-      <div className="h-[40px] w-[40px]">
-        <LabelButton
-          color="cyan"
-          className="underline h-full w-full"
-          innerItem="수정"
-          onClickEvt={onEdit}
-        />
-      </div>
-    </>
-  );
+  return <div className="archive-profile-read">
+    <div><span className="archive-setting-label">블로그 제목</span><h3>{title || "등록된 제목이 없습니다."}</h3></div>
+    <div><span className="archive-setting-label">한 줄 소개</span><p>{intro || "등록된 소개가 없습니다."}</p></div>
+    <button type="button" className="archive-settings-secondary" onClick={onEdit}><FiEdit2 aria-hidden="true" /> 수정</button>
+  </div>;
 }

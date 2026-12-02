@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import "./globals.css";
 import "./focus.css";
+import "./studio.css";
 import { pretendard, jetbrainsMono } from "./fonts";
 
 import MainLayout from "@/components/layout/mainLayout";
@@ -52,9 +53,10 @@ export default function RootLayout({
       className={`${pretendard.variable} ${jetbrainsMono.variable} w-full h-full`}
     >
       <head>
-        <link rel="icon" href="/favicon-32x32.png?v=2" type="image/png" />
-        <link rel="icon" href="/favicon-192x192.png" type="image/png" />
-        <link rel="apple-touch-icon" href="/favicon-180x180.png" />
+        <link rel="icon" href="/brand/bookmark-32.png" type="image/png" sizes="32x32" />
+        <link rel="icon" href="/brand/bookmark-192.png" type="image/png" sizes="192x192" />
+        <link rel="icon" href="/brand/bookmark.svg" type="image/svg+xml" sizes="any" />
+        <link rel="apple-touch-icon" href="/brand/bookmark-180.png" sizes="180x180" />
       </head>
 
       <body suppressHydrationWarning className="w-full min-h-full bg-bg-page2">

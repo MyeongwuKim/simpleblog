@@ -11,7 +11,7 @@ import {
 } from "@tanstack/react-query";
 import { useUI } from "@/components/providers/uiProvider";
 import { useCallback } from "react";
-import { FiTrash2 } from "react-icons/fi";
+import { FiArrowUpRight, FiFileText, FiTrash2 } from "react-icons/fi";
 import "./tempItem.css";
 
 /** 임시글의 제목·요약·최종 수정일을 표시한다. 삭제는 기존 확인창을 통과한 경우에만 요청한다. */
@@ -64,8 +64,10 @@ export default function TempItem({
   return (
     <article className="draft-item">
       <Link href={`/write?id=${id}`} className="draft-content">
-        <h2>{title.trim() || "제목 없는 글"}</h2>
-        {preview?.trim() && <p>{preview}</p>}
+        <span className="draft-document-icon"><FiFileText aria-hidden="true" /></span>
+        <div className="draft-copy"><h2>{title.trim() || "제목 없는 글"}</h2>
+          {preview?.trim() && <p>{preview}</p>}</div>
+        <span className="draft-resume">이어서 쓰기 <FiArrowUpRight aria-hidden="true" /></span>
       </Link>
       <div className="draft-meta">
         <time dateTime={new Date(updatedAt).toISOString()}>

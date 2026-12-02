@@ -7,17 +7,17 @@ export function Skeleton({ className = "", rounded = "rounded-md" }) {
   );
 }
 
-/** 글·컬렉션 목록을 조회하는 동안 텍스트와 우측 썸네일의 공간을 확보한다. */
+/** 글 목록을 조회하는 동안 표지와 텍스트 영역의 공간을 확보한다. */
 export function PostListSkeleton() {
   return (
     <div className="post-list-item" aria-hidden="true">
+      <Skeleton className="post-list-thumbnail" rounded="rounded-sm" />
       <div className="post-list-copy space-y-4">
         <Skeleton className="h-5 w-3/4" />
         <Skeleton className="h-3 w-full" />
         <Skeleton className="h-3 w-2/3" />
         <Skeleton className="h-3 w-20" />
       </div>
-      <Skeleton className="post-list-thumbnail" rounded="rounded-sm" />
     </div>
   );
 }
@@ -145,37 +145,11 @@ export const TagItemSkeleton = () => {
   );
 };
 
-export const SettingSkeleton = () => {
-  return (
-    <div className="flex gap-6 flex-col">
-      <div className="w-full h-full flex flex-row flex-auto max-sm:flex-col sm:mb-10">
-        <div className="flex flex-col items-center pr-8">
-          <Skeleton className="w-[128px] h-[192px] rounded-md relative mb-4 overflow-hidden flex items-center justify-center"></Skeleton>
-        </div>
-
-        <div className="border-r-[1px] border-border1 max-sm:border-b-[1px] max-sm:mt-6 max-sm:mb-6" />
-        <div className="sm:px-8 flex flex-auto flex-col gap-2">
-          <Skeleton className="w-1/4 h-[20px]"></Skeleton>
-          <Skeleton className="w-2/3 h-[20px]"></Skeleton>
-        </div>
-      </div>
-      <div className="w-full h-auto">
-        <div className="w-full h-auto relative pb-6 flex border-b-[1px] border-border1">
-          <div className="max-w-[163px] w-full">
-            <h3 className="text-text1 text-xl font-bold w-full">소셜설정</h3>
-          </div>
-          <div
-            id="sub-setting-view"
-            className="flex relative w-full gap-2 justify-items-stretch"
-          >
-            <div className="w-full flex flex-col gap-2">
-              <Skeleton className="w-1/3 h-[20px]"></Skeleton>
-              <Skeleton className="w-2/3 h-[20px]"></Skeleton>
-              <Skeleton className="w-1/4 h-[20px]"></Skeleton>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
+/** 설정을 불러오는 동안 콘텐츠와 같은 섹션 구조를 유지한다. */
+export const SettingSkeleton = () => (
+  <div className="archive-settings-sections" aria-busy="true" aria-label="설정 불러오는 중">
+    <section className="archive-settings-card"><Skeleton className="h-5 w-20 mb-6" /><div className="archive-profile-editor"><Skeleton className="w-28 h-28 rounded-full" /><div className="space-y-4"><Skeleton className="h-5 w-3/4" /><Skeleton className="h-4 w-full" /><Skeleton className="h-9 w-24" /></div></div></section>
+    <section className="archive-settings-card"><Skeleton className="h-5 w-24 mb-6" /><div className="space-y-4">{[0, 1, 2].map((index) => <Skeleton key={index} className="h-14 w-full" />)}</div></section>
+    <section className="archive-settings-card"><Skeleton className="h-5 w-24 mb-6" /><div className="flex flex-wrap gap-2">{[0,1,2,3].map((index) => <Skeleton key={index} className="h-10 w-20" />)}</div></section>
+  </div>
+);

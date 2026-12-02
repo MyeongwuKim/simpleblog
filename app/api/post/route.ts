@@ -1,4 +1,5 @@
 import { db } from "@/app/lib/db";
+import { getPostImageConnections, UnavailablePostImageError } from "@/app/lib/server/postImages";
 import { getFirstPostsPage, getPostsPage } from "@/app/lib/server/postList";
 import { NextRequest, NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
@@ -76,10 +77,8 @@ async function syncPostCollection({
 }: {
   tx: Prisma.TransactionClient;
   postId: string;
-  nextCollectionId: string | null;
+  nextCollectionId: string;
 }) {
-  if (!nextCollectionId) return;
-
   const col = await tx.collection.findUnique({
     where: { id: nextCollectionId },
     select: { items: true },
@@ -103,16 +102,18 @@ async function syncPostCollection({
     },
   });
 
-  await tx.post.update({
+  const post = await tx.post.update({
     where: { id: postId },
     data: { collectionId: nextCollectionId },
   });
 
   await updateCollectionThumbnailByItems(tx, nextCollectionId, items);
+  return post;
 }
 
 /* ================== POST ================== */
 
+/** 새 글을 저장하고, 컬렉션을 연결했다면 연결이 반영된 글을 반환한다. */
 export const POST = async (req: NextRequest) => {
   const jsonData = await req.json();
   const {
@@ -133,6 +134,7 @@ export const POST = async (req: NextRequest) => {
 
     const result = await db.$transaction(
       async (tx) => {
+        const imageConnections = await getPostImageConnections(tx, images.map((image) => image.imageId), thumbnail);
         const post = await tx.post.create({
           data: {
             content,
@@ -142,19 +144,15 @@ export const POST = async (req: NextRequest) => {
             isTemp,
             slug: finalSlug,
             images: {
-              connect: images.map((img) => ({ id: img.id })),
+              connect: imageConnections,
             },
           },
         });
 
-        // thumbnail image
         if (thumbnail) {
           await tx.image.update({
             where: { imageId: thumbnail },
-            data: {
-              isThumb: true,
-              post: { connect: { id: post.id } },
-            },
+            data: { isThumb: true },
           });
         }
 
@@ -187,11 +185,12 @@ export const POST = async (req: NextRequest) => {
           )?.id;
 
           if (collectionId) {
-            await syncPostCollection({
+            const linkedPost = await syncPostCollection({
               tx,
               postId: post.id,
               nextCollectionId: collectionId,
             });
+            return { post: linkedPost, tags };
           }
         }
 
@@ -201,7 +200,9 @@ export const POST = async (req: NextRequest) => {
     );
 
     revalidateTag("posts");
-    if (collection) revalidateTag(`collections:${collection.id}`);
+    if (result.post.collectionId) {
+      revalidateTag(`collections:${result.post.collectionId}`);
+    }
 
     return NextResponse.json({
       ok: true,
@@ -211,6 +212,9 @@ export const POST = async (req: NextRequest) => {
       },
     });
   } catch (e) {
+    if (e instanceof UnavailablePostImageError) {
+      return NextResponse.json({ ok: false, error: e.message }, { status: 409 });
+    }
     console.error(e);
     return NextResponse.json(
       { ok: false, error: "Post create failed" },

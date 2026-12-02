@@ -4,13 +4,15 @@ import { db } from "./lib/db";
 import { Suspense } from "react";
 import Postfilter, { PostPeriodFilter } from "@/components/layout/postFilter";
 import { getFirstPostsPage } from "./lib/server/postList";
+import BlogIdentity from "@/components/layout/blogIdentity";
+import PageHeading from "@/components/layout/pageHeading";
 
 interface HomePageProps {
   searchParams: Promise<{ tag?: string; datetype?: string }>;
 }
 const VALID_DATE_TYPES = ["year", "month", "week"];
 
-/** 유효한 태그·기간의 첫 게시글 목록을 서버에서 렌더링하고 이후 페이지는 목록에 맡긴다. */
+/** 홈은 작성자 소개와 공개 게시글 목록을 표시한다. 첫 목록은 서버에서 조회하며 태그·기간 필터를 유지한다. */
 export default async function Home({ searchParams }: HomePageProps) {
   const { tag, datetype } = await searchParams;
   if (datetype && !VALID_DATE_TYPES.includes(datetype)) return redirect("/");
@@ -25,13 +27,22 @@ export default async function Home({ searchParams }: HomePageProps) {
   });
 
   return (
-    <section className="post-index" aria-labelledby="post-index-title">
-      <div className="archive-list-heading">
-        <h1 id="post-index-title">{tag ? `#${tag}` : "모든 기록"}</h1>
-        <Suspense fallback={null}><PostPeriodFilter /></Suspense>
+    <section className="listing-page archive-posts-page" aria-labelledby="posts-title">
+      <PageHeading id="posts-title" title="게시글" description="개발하면서 남긴 기록과 트러블슈팅." />
+      <div className="studio-identity-strip"><BlogIdentity /></div>
+      <div className="archive-workspace">
+        <aside className="archive-topic-index" aria-label="주제별 기록">
+          <h2>주제별 기록</h2>
+          <Suspense fallback={null}><Postfilter /></Suspense>
+        </aside>
+        <section className="post-index studio-post-index" aria-labelledby="post-index-title">
+          <div className="archive-list-heading">
+            <h2 id="post-index-title">{tag ? `#${tag}` : "모든 기록"}</h2>
+            <Suspense fallback={null}><PostPeriodFilter /></Suspense>
+          </div>
+          <PostList filters={filters} firstPage={firstPage} />
+        </section>
       </div>
-      <Suspense fallback={null}><Postfilter /></Suspense>
-      <PostList filters={filters} firstPage={firstPage} />
     </section>
   );
 }

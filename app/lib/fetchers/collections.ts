@@ -2,8 +2,11 @@ import type { Collection, Post } from "@prisma/client";
 import type { FetchFailure, FetchPage, FetchSuccess } from "./types";
 
 export type CollectionOption = Pick<Collection, "id" | "slug"> & { updatedAt: string };
+/** 폴더에 표시하는 공개 글의 제목, 이동 주소, 대표 이미지. 컬렉션 순서대로 최대 3개를 반환한다. */
+export type CollectionPreviewPost = Pick<Post, "id" | "title" | "slug" | "thumbnail">;
 export type CollectionFeedItem = CollectionOption & Pick<Collection, "title" | "thumbnail"> & {
   _count: { posts: number };
+  previewPosts: CollectionPreviewPost[];
 };
 
 type CollectionDetailData = { title: string; items: CollectionItemType[] };

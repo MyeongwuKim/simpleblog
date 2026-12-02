@@ -9,6 +9,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: `${baseUrl}/` },
     { url: `${baseUrl}/collections` },
+    { url: `${baseUrl}/portfolio` },
   ];
 
   try {

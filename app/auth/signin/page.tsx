@@ -1,55 +1,32 @@
 "use client";
 
-import DefButton from "@/components/ui/buttons/defButton";
 import { signIn, signOut, useSession } from "next-auth/react";
 import Image from "next/image";
+import Link from "next/link";
 import { useCallback } from "react";
+import { FiArrowLeft, FiLogIn } from "react-icons/fi";
+import { RiKakaoTalkFill } from "react-icons/ri";
 
-const Signin = () => {
+/** 실제 배포와 데모의 로그인 방식을 유지하면서 블로그 관리 화면에 진입한다. */
+export default function Signin() {
   const { data } = useSession();
   const isDemo = process.env.NEXT_PUBLIC_DEMO === "true";
-  const login = useCallback(async () => {
-    signIn(isDemo ? "credentials" : "kakao", {
-      redirect: true,
-      callbackUrl: "/",
-    });
+  const login = useCallback(() => {
+    void signIn(isDemo ? "credentials" : "kakao", { redirect: true, callbackUrl: "/" });
   }, [isDemo]);
-  return (
-    <div className="flex flex-col ">
-      <div className="font-semibold text-2xl text-center mb-4"> 로그인 </div>
-      {isDemo ? (
-        <DefButton
-          onClickEvt={login}
-          innerItem="데모 로그인"
-          className="w-40 h-[45px]"
-        />
-      ) : (
-        <button
-          className="bg-[#fee500] cursor-pointer rounded-lg p-4 font-semibold text-[#111] flex items-center gap-2 text-lg"
-          onClick={login}
-        >
-          <Image
-            alt="image"
-            width={20}
-            height={20}
-            sizes="20px"
-            src="https://storage.keepgrow.com/admin/campaign/20200611043456590.svg"
-          />
-          Sign in with KAKAO
-        </button>
-      )}
-      {data && (
-        <button
-          className="mt-4 text-xl underline-offset-2 underline font-semibold"
-          onClick={() => {
-            signOut();
-          }}
-        >
-          로그아웃
-        </button>
-      )}
-    </div>
-  );
-};
 
-export default Signin;
+  return <section className="archive-signin-card" aria-labelledby="signin-title">
+    <div className="archive-signin-brand">
+      <Image src="/brand/bookmark.svg" alt="" width={58} height={58} unoptimized />
+      <span>북마크<span>블로그</span></span>
+    </div>
+    <h1 id="signin-title">로그인</h1>
+    <p>블로그 관리 화면에 로그인합니다.</p>
+    <button type="button" className={`archive-signin-button ${isDemo ? "demo" : "kakao"}`} onClick={login}>
+      {isDemo ? <FiLogIn aria-hidden="true" /> : <RiKakaoTalkFill aria-hidden="true" />}
+      {isDemo ? "데모 로그인" : "카카오로 로그인"}
+    </button>
+    {data && <button type="button" className="archive-signin-logout" onClick={() => void signOut()}>로그아웃</button>}
+    <Link href="/" className="archive-signin-back"><FiArrowLeft aria-hidden="true" /> 블로그로 돌아가기</Link>
+  </section>;
+}

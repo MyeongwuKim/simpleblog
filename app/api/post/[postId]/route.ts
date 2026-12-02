@@ -1,5 +1,6 @@
 import { db } from "@/app/lib/db";
 import { getPostDetail } from "@/app/lib/server/postDetail";
+import { getPostImageConnections, UnavailablePostImageError } from "@/app/lib/server/postImages";
 import { CollectionItem, Image, Prisma, Tag } from "@prisma/client";
 import { NextResponse, NextRequest } from "next/server";
 import { ObjectId } from "mongodb";
@@ -43,27 +44,19 @@ async function updateCollectionThumbnailByItems(
   });
 }
 
-/* ---------------- collection sync ---------------- */
-
+/** 컬렉션 이동·해제를 저장하고, 글에 최종 반영된 컬렉션 ID를 반환한다. */
 async function syncPostCollection({
   tx,
   postId,
+  previousCollectionId,
   nextCollectionId,
 }: {
   tx: Prisma.TransactionClient;
   postId: string;
+  previousCollectionId: string | null;
   nextCollectionId: string | null;
-}): Promise<{
-  currentCollectionId: string | null;
-  nextCollectionId: string | null;
-} | null> {
-  const post = await tx.post.findUnique({
-    where: { id: postId },
-    select: { collectionId: true },
-  });
-  if (!post) throw new Error("Post not found");
-
-  const currentCollectionId = post.collectionId;
+}): Promise<string | null> {
+  if (previousCollectionId === nextCollectionId) return nextCollectionId;
 
   const detach = async (collectionId: string) => {
     const col = await tx.collection.findUnique({
@@ -106,31 +99,16 @@ async function syncPostCollection({
     await updateCollectionThumbnailByItems(tx, collectionId, items);
   };
 
-  // 1️⃣ 해제
-  if (nextCollectionId === null) {
-    if (currentCollectionId) {
-      await detach(currentCollectionId);
-      await tx.post.update({
-        where: { id: postId },
-        data: { collectionId: null },
-      });
-    }
-    return null;
-  }
+  if (previousCollectionId) await detach(previousCollectionId);
+  if (nextCollectionId) await attach(nextCollectionId);
 
-  // 2️⃣ 동일 컬렉션
-  if (currentCollectionId === nextCollectionId) return null;
-
-  // 3️⃣ 이동
-  if (currentCollectionId) await detach(currentCollectionId);
-  await attach(nextCollectionId);
-
-  await tx.post.update({
+  const post = await tx.post.update({
     where: { id: postId },
     data: { collectionId: nextCollectionId },
+    select: { collectionId: true },
   });
 
-  return { currentCollectionId, nextCollectionId };
+  return post.collectionId;
 }
 
 /* ---------------- GET ---------------- */
@@ -166,8 +144,7 @@ export const GET = async (
   }
 };
 
-/* ---------------- POST ---------------- */
-
+/** 글 수정과 컬렉션 연결 변경을 함께 저장하고, 목록 갱신에 쓰는 변경 전후의 컬렉션 ID를 반환한다. */
 export const POST = async (
   req: NextRequest,
   { params }: PostRouteContext
@@ -193,7 +170,13 @@ export const POST = async (
   try {
     const result = await db.$transaction(
       async (tx) => {
-        const incomingIds = images.map((img) => img.imageId);
+        const imageConnections = await getPostImageConnections(tx, images.map((image) => image.imageId), thumbnail);
+
+        // 이전 썸네일도 본문에 남아 있으면 새 연결 목록에 포함된다.
+        await tx.image.updateMany({
+          where: { postId, isThumb: true, ...(thumbnail && { imageId: { not: thumbnail } }) },
+          data: { isThumb: false },
+        });
 
         const post = await tx.post.update({
           where: { id: postId },
@@ -206,35 +189,16 @@ export const POST = async (
             ...(createdAt ? { createdAt } : {}),
             images: {
               set: [],
-              connect: incomingIds.map((imageId) => ({ imageId })),
+              connect: imageConnections,
             },
           },
           include: { images: true },
         });
 
-        // thumbnail (image)
-        const currentThumb = await tx.image.findFirst({
-          where: { postId, isThumb: true },
-          select: { imageId: true },
-        });
-
-        if (thumbnail && currentThumb?.imageId !== thumbnail) {
-          if (currentThumb?.imageId) {
-            await tx.image.update({
-              where: { imageId: currentThumb.imageId },
-              data: { isThumb: false, post: { disconnect: true } },
-            });
-          }
+        if (thumbnail) {
           await tx.image.update({
             where: { imageId: thumbnail },
-            data: { isThumb: true, post: { connect: { id: postId } } },
-          });
-        }
-
-        if (!thumbnail && currentThumb?.imageId) {
-          await tx.image.update({
-            where: { imageId: currentThumb.imageId },
-            data: { isThumb: false, post: { disconnect: true } },
+            data: { isThumb: true },
           });
         }
 
@@ -267,13 +231,19 @@ export const POST = async (
             )?.id ?? null
           : null;
 
-        const collectionResult = await syncPostCollection({
+        const previousCollectionId = post.collectionId;
+        const savedCollectionId = await syncPostCollection({
           tx,
           postId,
+          previousCollectionId,
           nextCollectionId: collectionId,
         });
 
-        return { post, tags, colletion: collectionResult };
+        return {
+          post: { ...post, collectionId: savedCollectionId },
+          tags,
+          previousCollectionId,
+        };
       },
       { timeout: 15000 }
     );
@@ -281,11 +251,9 @@ export const POST = async (
     revalidateTag(`post:${postId}`);
     revalidateTag(`posts`);
 
-    if (result.colletion) {
-      const { currentCollectionId, nextCollectionId } = result.colletion;
-      if (nextCollectionId) revalidateTag(`collections:${nextCollectionId}`);
-      if (currentCollectionId)
-        revalidateTag(`collections:${currentCollectionId}`);
+    const collectionIds = new Set([result.previousCollectionId, result.post.collectionId]);
+    for (const collectionId of collectionIds) {
+      if (collectionId) revalidateTag(`collections:${collectionId}`);
     }
 
     return NextResponse.json({
@@ -293,9 +261,13 @@ export const POST = async (
       data: {
         post: result.post,
         tag: result.tags,
+        previousCollectionId: result.previousCollectionId,
       },
     });
   } catch (e) {
+    if (e instanceof UnavailablePostImageError) {
+      return NextResponse.json({ ok: false, error: e.message }, { status: 409 });
+    }
     console.error(e);
     return NextResponse.json(
       { ok: false, error: "Post update failed" },
@@ -304,6 +276,7 @@ export const POST = async (
   }
 };
 
+/** 글과 태그를 정리하고, 연결된 이미지는 정리 작업에서 삭제를 재시도할 수 있게 남겨 둔다. */
 export const DELETE = async (
   req: NextRequest,
   { params }: PostRouteContext
@@ -312,10 +285,17 @@ export const DELETE = async (
 
   try {
     const result = await db.$transaction(async (tx) => {
-      // 1. 삭제할 post와 관련 태그들 가져오기
+      // 글을 먼저 삭제하면 이미지 기록도 지워져 Cloudflare 삭제를 재시도할 수 없다.
+      const images = await tx.image.findMany({ where: { postId } });
+      if (images.length > 0) {
+        await tx.image.updateMany({
+          where: { postId },
+          data: { postId: null, isThumb: false },
+        });
+      }
       const deletedPost = await tx.post.delete({
         where: { id: postId },
-        select: { id: true, tagIds: true, images: true },
+        select: { id: true, tagIds: true },
       });
 
       const tags: Tag[] = [];
@@ -341,23 +321,10 @@ export const DELETE = async (
         tags.push(removeTag);
       }
       return {
-        deletedPost,
+        deletedPost: { ...deletedPost, images },
         tags,
       };
     });
-    if (!process.env.NEXT_PUBLIC_DEMO)
-      result.deletedPost.images.forEach((image) => {
-        fetch(
-          `https://api.cloudflare.com/client/v4/accounts/${process.env.CF_ACCOUNT}/images/v1/${image.imageId}`,
-          {
-            method: "DELETE",
-            headers: {
-              Authorization: `Bearer ${process.env.CF_TOKEN}`,
-            },
-          }
-        ).catch((err) => console.error("삭제 실패:", err));
-      });
-
     revalidateTag(`posts`);
 
     return NextResponse.json({

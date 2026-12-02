@@ -18,3 +18,11 @@ describe("InputField Test", () => {
     expect(svg).not.toBeNull();
   });
 });
+
+test("플로팅 라벨이 실제 입력창과 연결되고 지정한 id와 값이 유지된다", () => {
+  render(<InputField label="프로젝트 이름" id="project-name" type="text" size="sm" placeholder="예: 북마크블로그" defaultValue="기존 프로젝트" />);
+  const input = screen.getByRole("textbox", { name: "프로젝트 이름" });
+  expect(input).toHaveAttribute("id", "project-name");
+  expect(input).toHaveValue("기존 프로젝트");
+  expect(screen.getByText("프로젝트 이름")).toHaveAttribute("for", "project-name");
+});

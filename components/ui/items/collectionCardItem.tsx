@@ -2,23 +2,59 @@
 
 import { formatRelativeTime, getDeliveryDomain } from "@/app/hooks/useUtil";
 import type { CollectionFeedItem } from "@/app/lib/fetchers/collections";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
-import React from "react";
+import { useRouter } from "next/navigation";
+import React, { useMemo } from "react";
 import { FiArrowUpRight, FiLayers } from "react-icons/fi";
 
-/** 실제 썸네일과 제목·글 개수로 컬렉션 묶음을 표시한다. 표지가 없으면 중립적인 묶음 아이콘을 표시한다. */
-function CollectionCardItem({ updatedAt, slug, title, thumbnail, _count: { posts } }: CollectionFeedItem) {
+const Folder = dynamic(() => import("@/components/ui/vendor/react-bits/Folder"), {
+  ssr: false,
+  loading: () => <FiLayers aria-hidden="true" className="collection-cover-placeholder" />,
+});
+const colors = ["#8f9cc9", "#a0ac8e", "#c8a38b", "#a7a0cf"];
+
+/** 컬렉션 순서대로 실제 글의 썸네일과 제목을 종이에 표시한다. 문서를 선택하면 해당 글, 컬렉션 제목을 선택하면 묶음 상세로 이동한다. */
+function CollectionCardItem({ updatedAt, slug, title, previewPosts = [], _count: { posts } }: CollectionFeedItem) {
+  const router = useRouter();
+  const href = `/collections/${slug}`;
+  const color = colors[Array.from(title).reduce((sum, character) => sum + character.charCodeAt(0), 0) % colors.length];
+  const items = useMemo(() => previewPosts.length ? previewPosts.map((post) => ({
+    content: <div className="collection-paper">
+      {post.thumbnail && <div className="collection-paper-image">
+        <Image src={getDeliveryDomain(post.thumbnail, "thumbnail")} alt="" width={240} height={156} unoptimized
+          onError={(event) => { event.currentTarget.style.display = "none"; }} />
+      </div>}
+      <span className="collection-paper-title">{post.title}</span>
+    </div>,
+  })) : [{ title, description: posts ? `${posts}개의 글 보기` : "아직 작성된 글이 없습니다." }], [previewPosts, title, posts]);
+
   return (
-    <Link href={`/collections/${slug}`} className="collection-card">
-      <div className="collection-cover">
-        {thumbnail ? <Image fill src={getDeliveryDomain(thumbnail, "thumbnail")} alt=""
-          sizes="(max-width: 600px) calc(100vw - 40px), (max-width: 900px) 45vw, 406px" className="object-cover" />
-          : <FiLayers aria-hidden="true" className="collection-cover-placeholder" />}
+    <article className="collection-card studio-collection-card">
+      <div className="collection-cover studio-collection-cover">
+        <span className="archive-folder-count"><FiLayers aria-hidden="true" /> {posts}개의 글</span>
+        <Folder
+          items={items}
+          label={title.length > 15 ? `${title.slice(0, 15)}…` : title}
+          color={color}
+          paperColor="#fbfbfd"
+          variant="matte"
+          layout="spread"
+          openOn="hover"
+          size={0.91}
+          theme="light"
+          draggable={false}
+          zoomOnClick={false}
+          intro={false}
+          tilt={0.15}
+          bounce={0.12}
+          onItemClick={(_, index) => router.push(previewPosts[index] ? `/post/${previewPosts[index].slug}` : href)}
+        />
       </div>
-      <div className="collection-card-title"><h2>{title}</h2><FiArrowUpRight aria-hidden="true" /></div>
-      <div className="collection-card-meta"><span><FiLayers aria-hidden="true" />{posts}개의 글</span><time dateTime={new Date(updatedAt).toISOString()}>업데이트 {formatRelativeTime(updatedAt)}</time></div>
-    </Link>
+      <Link href={href} className="collection-card-title"><h2>{title}</h2><FiArrowUpRight aria-hidden="true" /></Link>
+      <div className="collection-card-meta"><time dateTime={new Date(updatedAt).toISOString()}>업데이트 {formatRelativeTime(updatedAt)}</time></div>
+    </article>
   );
 }
 

@@ -1,17 +1,15 @@
 import { NextPage } from "next";
 import { EditorSelection } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { useCallback, useEffect } from "react";
-import { useForm } from "react-hook-form";
+import { useCallback } from "react";
 import { SearchCursor } from "@codemirror/search";
 import {
   getCloudflareImageErrorMessage,
   getDeliveryDomain,
-  timeStamp,
 } from "@/app/hooks/useUtil";
 import { useUI } from "../providers/uiProvider";
-import { useMutation } from "@tanstack/react-query";
 import type { PostImageData } from "@/app/lib/fetchers/post";
+import { uploadPostImage } from "@/app/lib/fetchers/uploadPostImage";
 import { useWrite } from "@/app/write/writeClient";
 import { useGlobalDragDrop } from "@/app/hooks/useDnD";
 
@@ -20,179 +18,64 @@ interface IToolBar {
   editorView: EditorView;
 }
 
-const MAX_IMAGE_FILE_BYTES = 10 * 1024 * 1024;
-
 /** 마크다운 편집 명령을 적용하고, 선택하거나 끌어다 놓은 이미지를 본문에 삽입한다. */
 const ToolBar: NextPage<IToolBar> = (props) => {
   const { editorView } = props;
-  const { dispatch, state } = useWrite();
+  const { dispatch } = useWrite();
   const { openToast } = useUI();
-  const { watch, register, setValue } = useForm();
-  const imageFile = watch("image");
 
-  const imageMutate = useMutation<
-    QueryResponse<PostImageData>,
-    Error,
-    { imageId: string; width?: number; height?: number }
-  >({
-    mutationFn: async (formData) => {
-      const result = await (
-        await fetch("/api/image", {
-          method: "POST",
-          body: JSON.stringify({ ...formData }),
-        })
-      ).json();
-      if (!result.ok) throw new Error(result.error);
-      return result;
-    },
-    onSuccess: (res) => {
-      dispatch({
-        type: "SET_FORM",
-        payload: {
-          images: [...state.images, res.data],
-        },
-      });
-    },
-    onError: (error) => openToast(true, error.message, 1),
-  });
-
-  //이미지 송신, 완료하면 url 변경
-  const onUploadImgEvt = useCallback(
+  /** 선택 위치에 미리보기를 넣고, 등록이 끝나면 해당 링크를 저장 가능한 이미지 주소로 교체한다. */
+  const uploadBodyImage = useCallback(
     async (file: File) => {
-      const getImageSize = (
-        file: File
-      ): Promise<{ width: number; height: number }> =>
-        new Promise((resolve, reject) => {
-          const objectUrl = URL.createObjectURL(file);
-          const img = new window.Image();
+      const editorState = editorView.state;
+      const { from, to } = editorState.selection.main;
+      const selectedText = editorState.doc.sliceString(from, to);
+      let previewLink: string | undefined;
+      let registeredImage: PostImageData | undefined;
 
-          img.onload = () => {
-            resolve({
-              width: img.naturalWidth,
-              height: img.naturalHeight,
-            });
-            URL.revokeObjectURL(objectUrl);
-          };
+      const replacePreviewLink = (replacement: string) => {
+        if (!previewLink || !editorView.dom.isConnected) return false;
 
-          img.onerror = () => {
-            URL.revokeObjectURL(objectUrl);
-            reject(new Error("이미지 크기를 읽을 수 없습니다."));
-          };
+        // 업로드 중 다른 위치를 편집했더라도 현재 문서에서 이 이미지의 임시 링크를 찾는다.
+        const cursor = new SearchCursor(editorView.state.doc, previewLink);
+        cursor.next();
+        if (cursor.done) return false;
 
-          img.src = objectUrl;
+        editorView.dispatch({
+          changes: { from: cursor.value.from, to: cursor.value.to, insert: replacement },
         });
-
-      if (!editorView) return;
-      if (file.size > MAX_IMAGE_FILE_BYTES) {
-        openToast(
-          true,
-          "파일 용량이 너무 큽니다. 10MB 이하 이미지로 업로드해주세요.",
-          1
-        );
-        return;
-      }
-      editorView?.focus();
-      const imgURL = URL.createObjectURL(file);
-
-      const line = editorView.state.doc.lineAt(
-        editorView.state.selection.main.from
-      )!;
-      const startCaret = editorView.state.selection.ranges[0].from - line.from;
-      const endCaret =
-        editorView.state.selection.ranges[0].to -
-        editorView.state.selection.ranges[0].from;
-
-      const cutStr = line?.text.substring(startCaret, startCaret + endCaret);
-
-      const link = `![${cutStr!.length > 0 ? cutStr : "업로드중"}](${imgURL})`;
-
-      const state = editorView.state;
-      const tr = state.update(state.replaceSelection(link));
-      editorView?.dispatch(tr);
+        return true;
+      };
 
       try {
-        if (process.env.NEXT_PUBLIC_DEMO) {
-          // ✅ demo 모드 → 랜덤 이미지로 대체
-          const randomImg = `https://picsum.photos/seed/${Date.now()}/600/400`;
-          const cursor = new SearchCursor(editorView.state.doc, link);
-          cursor.next();
-
-          editorView?.dispatch({
-            changes: {
-              from: cursor.value.from,
-              to: cursor.value.to,
-              insert: `![](${randomImg})`,
-            },
-          });
-          imageMutate.mutate({ imageId: randomImg });
-          return;
-        }
-        //원본 이미지의 넓이 높이 추출
-        const { width, height } = await getImageSize(file);
-
-        const uploadMeta = await (
-          await fetch(`/api/upload`, { method: "POST" })
-        ).json();
-        if (!uploadMeta?.ok || !uploadMeta?.uploadURL) {
-          throw new Error(uploadMeta?.error ?? "이미지 업로드 URL 생성에 실패하였습니다.");
-        }
-
-        const form = new FormData();
-
-        form.append(
-          "file",
-          file as File,
-          `${process.env.NODE_ENV}_simpleblog_${timeStamp()}`
-        );
-        const uploadRes = await fetch(uploadMeta.uploadURL, {
-          method: "POST",
-          body: form,
+        const image = await uploadPostImage(file, (previewUrl) => {
+          editorView.focus();
+          previewLink = `![${selectedText || "업로드중"}](${previewUrl})`;
+          dispatch({ type: "START_IMAGE_UPLOAD" });
+          editorView.dispatch(editorState.replaceSelection(previewLink));
         });
-        const uploadJson = await uploadRes.json();
-        const id = uploadJson?.result?.id as string | undefined;
-        if (!uploadRes.ok || !id) {
-          throw new Error(
-            uploadJson?.errors?.[0]?.message ??
-              "Cloudflare 이미지 업로드에 실패하였습니다."
-          );
+        if (replacePreviewLink(`![](${getDeliveryDomain(image.imageId, "public")})`)) {
+          registeredImage = image;
         }
-
-        imageMutate.mutate({ imageId: id, width, height });
-        const cursor = new SearchCursor(editorView.state.doc, link);
-        cursor.next();
-
-        editorView?.dispatch({
-          changes: {
-            from: cursor.value.from,
-            to: cursor.value.to,
-            insert: `![](${getDeliveryDomain(id, "public")})`,
-          },
-        });
-      } catch (e: unknown) {
-        openToast(true, getCloudflareImageErrorMessage(e), 1);
+      } catch (error: unknown) {
+        replacePreviewLink(selectedText);
+        openToast(true, getCloudflareImageErrorMessage(error), 1);
+      } finally {
+        if (previewLink) dispatch({ type: "FINISH_IMAGE_UPLOAD", image: registeredImage });
       }
     },
-    [editorView, imageMutate, openToast]
+    [dispatch, editorView, openToast]
   );
-
-  useEffect(() => {
-    if (imageFile && imageFile.length > 0) {
-      const file: File = imageFile[0];
-      onUploadImgEvt(file);
-      setValue("image", "");
-      //URL.revokeObjectURL(url);
-    }
-  }, [imageFile, onUploadImgEvt, setValue]);
 
   const onDropFile = useCallback(
     (file: File) => {
       if (file.type.startsWith("image/")) {
-        onUploadImgEvt(file);
+        void uploadBodyImage(file);
         return;
       }
       openToast(true, "이미지 파일만 업로드할 수 있습니다.", 1);
     },
-    [onUploadImgEvt, openToast]
+    [openToast, uploadBodyImage]
   );
 
   const isDragging = useGlobalDragDrop(onDropFile);
@@ -493,12 +376,16 @@ const ToolBar: NextPage<IToolBar> = (props) => {
             <path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"></path>
           </svg>
           <input
-            {...register("image")}
             id="image"
             aria-label="이미지 삽입"
             type="file"
             className="hidden"
             accept="image/*"
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = "";
+              if (file) void uploadBodyImage(file);
+            }}
           />
         </label>
       </div>

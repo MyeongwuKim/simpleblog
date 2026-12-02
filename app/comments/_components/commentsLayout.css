@@ -1,14 +1,19 @@
-.guestbook-form { display: flex; flex-direction: column; gap: 18px; margin-bottom: 12px; padding-bottom: 28px; border-bottom: 1px solid var(--color-border1); }
-.guestbook-form label { display: grid; gap: 8px; color: var(--color-text2); font-size: 13px; }
+/* 방명록의 입력과 목록은 같은 읽기 너비를 사용하고, 입력 상태는 테마 토큰으로 표시한다. */
+.guestbook-content { width: min(100%, 760px); }
+.guestbook-form { display: flex; flex-direction: column; gap: 20px; margin-bottom: 12px; padding-bottom: 28px; border-bottom: 1px solid var(--color-border1); }
+.guestbook-form label { display: grid; gap: 8px; color: var(--color-text1); font-size: 14px; font-weight: 500; }
+.guestbook-field { display: grid; gap: 8px; }
+.guestbook-field-label { display: flex; justify-content: flex-end; }
+.guestbook-field-label > span { color: var(--color-text2); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .guestbook-name { width: 100%; max-width: 320px; }
-.guestbook-form textarea { min-height: 130px; height: auto; padding: 12px; font: inherit; resize: vertical; }
-.guestbook-actions { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
-.guestbook-submit { width: 112px; height: 42px; flex-shrink: 0; }
-.guestbook-submit button { font-size: 13px; font-weight: 500; border-radius: 5px; padding: 10px 16px; }
+.guestbook-form .archive-floating-textarea textarea { min-height: 144px; }
+.guestbook-actions { display: flex; gap: 16px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; }
+.guestbook-submit { width: 136px; height: 44px; flex-shrink: 0; }
+.guestbook-submit button { font-size: 14px; font-weight: 600; border-radius: 8px; padding: 10px 16px; }
 @media (max-width: 600px) {
-  .guestbook-form input, .guestbook-form textarea { font-size: 16px; }
+  .guestbook-name { max-width: none; }
   .guestbook-actions { flex-direction: column; align-items: stretch; }
-  .guestbook-submit { align-self: flex-end; height: 44px; }
+  .guestbook-submit { align-self: flex-end; }
 }
 @media (max-width: 359px) {
   .guestbook-captcha { width: 260px; transform: scale(.85); transform-origin: top left; margin-bottom: -12px; }

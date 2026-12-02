@@ -3,6 +3,7 @@
 import { Dropdown, DropdownItem } from "flowbite-react";
 import Image from "next/image";
 import { IoIosArrowDown } from "react-icons/io";
+import { FiUser } from "react-icons/fi";
 import { DropdownType } from "./dropdownType";
 import { getDeliveryDomain } from "@/app/hooks/useUtil";
 
@@ -22,31 +23,31 @@ export default function DropdownProfile({ items, clickEvt, profileImg }: Profile
       theme={{
         floating: {
           style: {
-            auto: "bg-background1 dark:bg-background1 border-none",
+            auto: "archive-account-menu",
           },
           item: {
-            base: "flex w-full cursor-pointer focus:outline-none items-center justify-start px-4 py-2 text-sm hover:bg-bg-page1",
+            base: "archive-account-menu-item",
           },
         },
       }}
       dismissOnClick={true}
       renderTrigger={() => (
-        <div data-testid="dropdown-trigger" className="h-full flex relative items-center gap-2">
-          <div className="relative w-[45px] h-[45px] rounded-full bg-background3 overflow-hidden">
+        <button type="button" aria-label="계정 메뉴" data-testid="dropdown-trigger" className="archive-account-trigger">
+          <span className="archive-account-avatar">
             {profileImg ? (
               <Image
                 src={getDeliveryDomain(profileImg, "avatar")}
                 alt="profile"
                 fill
                 className="object-cover "
-                sizes="45px"
+                sizes="36px"
               />
             ) : (
-              ""
+              <FiUser aria-hidden="true" />
             )}
-          </div>
+          </span>
           <IoIosArrowDown className="w-4 h-4 text-text1"></IoIosArrowDown>
-        </div>
+        </button>
       )}
     >
       {items.map(({ content, icon }, i) => (

@@ -17,16 +17,22 @@ import {
 } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import Slugger from "github-slugger";
-import { Collection, Post, Tag } from "@prisma/client";
+import type { Post, Tag } from "@prisma/client";
 import type { PostDetailData, PostImageData } from "../lib/fetchers/post";
 import { collectionDetailKey } from "../lib/queries/collections";
-import { postDetailQuery } from "../lib/queries/post";
+import { postDetailQuery, postListKey } from "../lib/queries/post";
 
 import { getFormatImagesId } from "../hooks/useUtil";
 import type { WriteModalResult } from "@/redux/reducer/modalReducer";
 
 type PostPayload = PostType & { images: PostImageData[] };
-type Action = { type: "SET_FORM"; payload: Partial<PostPayload> };
+type SavedPost = { post: Post; tag: Tag[] };
+type UpdatedPost = SavedPost & { previousCollectionId: string | null };
+type Action =
+  | { type: "SET_FORM"; payload: Partial<PostPayload> }
+  | { type: "START_IMAGE_UPLOAD" }
+  | { type: "FINISH_IMAGE_UPLOAD"; image?: PostImageData };
+type WriteState = { form: PostPayload; pendingImageUploads: number };
 
 const initialState: PostPayload = {
   title: "",
@@ -40,10 +46,19 @@ const initialState: PostPayload = {
   collection: null,
 };
 
-const reducer = (state: PostPayload, action: Action) => {
+const reducer = (state: WriteState, action: Action): WriteState => {
   switch (action.type) {
     case "SET_FORM":
-      return { ...state, ...action.payload };
+      return { ...state, form: { ...state.form, ...action.payload } };
+    case "START_IMAGE_UPLOAD":
+      return { ...state, pendingImageUploads: state.pendingImageUploads + 1 };
+    case "FINISH_IMAGE_UPLOAD":
+      return {
+        form: action.image
+          ? { ...state.form, images: [...state.form.images, action.image] }
+          : state.form,
+        pendingImageUploads: state.pendingImageUploads - 1,
+      };
     default:
       return state;
   }
@@ -74,7 +89,10 @@ export default function WriteClient({ postId }: { postId: string }) {
   const isValidPostId = typeof postId === "string" && postId.length > 0;
   const queryClient = useQueryClient();
   const router = useRouter();
-  const [state, dispatch] = useReducer(reducer, initialState);
+  const [{ form: state, pendingImageUploads }, dispatch] = useReducer(reducer, {
+    form: initialState,
+    pendingImageUploads: 0,
+  });
   const previewRef = useRef<HTMLDivElement>(null);
   const { openToast, openModal } = useUI();
   const editorScrollRef = useRef<HTMLDivElement | null>(null);
@@ -86,9 +104,9 @@ export default function WriteClient({ postId }: { postId: string }) {
   });
 
   //!---QueryData 캐시 업데이트 -------------------------------------!
-  const insertNewPostCache = (queryKey: string[], item: Post) => {
+  const insertNewPostCache = (item: Post) => {
     queryClient.setQueryData<InfiniteData<InfiniteResponse<Post>>>(
-      queryKey,
+      postListKey(),
       (oldData) => {
         if (!oldData) return oldData;
 
@@ -109,9 +127,9 @@ export default function WriteClient({ postId }: { postId: string }) {
     );
   };
   //게시된 글 수정했을때 post페이지에 반영`
-  const updateExistingPostCache = (queryKey: string[], item: Post) => {
+  const updateExistingPostCache = (item: Post) => {
     queryClient.setQueryData<InfiniteData<InfiniteResponse<Post>>>(
-      queryKey,
+      postListKey(),
       (oldData) => {
         if (!oldData) return oldData;
 
@@ -235,117 +253,28 @@ export default function WriteClient({ postId }: { postId: string }) {
     );
   };
 
-  const removePostFromCollection = (collectionId: string, postId: string) => {
-    queryClient.setQueryData<QueryResponse<Collection>>(
-      collectionDetailKey(collectionId),
-      (old) => {
-        if (!old) return old;
+  /** 저장 전후 컬렉션의 상세와 글 목록을 서버에서 다시 읽는다. */
+  const refreshPostCollections = async (
+    previousCollectionId: string | null,
+    savedCollectionId: string | null
+  ) => {
+    if (!previousCollectionId && !savedCollectionId) return;
 
-        const filtered = old.data.items.filter(
-          (item) => item.postId !== postId
-        );
+    const requests = [
+      queryClient.invalidateQueries({ queryKey: ["collections"], exact: true }),
+    ];
 
-        const reordered = filtered.map((item, idx) => ({
-          ...item,
-          order: idx,
+    for (const collectionId of new Set([previousCollectionId, savedCollectionId])) {
+      if (collectionId) {
+        requests.push(queryClient.invalidateQueries({
+          queryKey: collectionDetailKey(collectionId),
+          refetchType: "all",
         }));
-
-        return {
-          ...old,
-          data: {
-            ...old.data,
-            items: reordered,
-            updatedAt: new Date(),
-          },
-        };
       }
-    );
-    queryClient.invalidateQueries({
-      queryKey: collectionDetailKey(collectionId),
-      refetchType: "active",
-    });
-  };
-
-  const appendPostToCollection = (collectionId: string, post: Post) => {
-    queryClient.setQueryData<QueryResponse<Collection>>(
-      collectionDetailKey(collectionId),
-      (old) => {
-        if (!old) return old;
-
-        const nextOrder = old.data.items.length;
-
-        return {
-          ...old,
-          data: {
-            ...old.data,
-            items: [
-              ...old.data.items,
-              {
-                postId: post.id,
-                title: post.title,
-                preview: post.preview ?? null,
-                slug: post.slug,
-                thumbnail: post.thumbnail ?? null,
-                order: nextOrder,
-                createdAt: post.createdAt,
-              },
-            ],
-            updatedAt: new Date(),
-          },
-        };
-      }
-    );
-    queryClient.invalidateQueries({
-      queryKey: collectionDetailKey(collectionId),
-      refetchType: "active",
-    });
-  };
-
-  function updatePostInCollection(
-    collectionId: string | null,
-    post: {
-      id: string;
-      title: string;
-      preview: string | null;
-      slug: string;
-      thumbnail: string | null;
     }
-  ) {
-    if (!collectionId) return;
 
-    queryClient.setQueryData<QueryResponse<Collection>>(
-      collectionDetailKey(collectionId),
-      (old) => {
-        if (!old) return old;
-
-        const exists = old.data.items.some((item) => item.postId === post.id);
-        if (!exists) return old;
-
-        return {
-          ...old,
-          data: {
-            ...old.data,
-            items: old.data.items.map((item) =>
-              item.postId === post.id
-                ? {
-                    ...item,
-                    title: post.title,
-                    preview: post.preview,
-                    slug: post.slug,
-                    thumbnail: post.thumbnail,
-                  }
-                : item
-            ),
-            updatedAt: new Date(),
-          },
-        };
-      }
-    );
-    queryClient.invalidateQueries({
-      queryKey: collectionDetailKey(collectionId),
-      refetchType: "active",
-    });
-  }
+    await Promise.all(requests);
+  };
 
   //!-------------------------------------------------------!
 
@@ -354,40 +283,20 @@ export default function WriteClient({ postId }: { postId: string }) {
       deleteTempPostCache(res);
     }
     //임시글 -> 추가했을때..
-    if (prevIsTemp) insertNewPostCache(["post"], res);
+    if (prevIsTemp) insertNewPostCache(res);
     //게시글 -> 수정했을때..
-    else updateExistingPostCache(["post"], res);
+    else updateExistingPostCache(res);
 
-    queryClient.invalidateQueries({ queryKey: ["post"], exact: true });
+    queryClient.invalidateQueries({ queryKey: postListKey(), exact: true });
 
-    const prevCollectionId = state.collection?.id ?? null;
-    const nextCollectionId = res.collectionId ?? null;
-
-    if (!prevCollectionId && !nextCollectionId) {
-      // 컬렉션 없음 → 없음
-    } else if (!prevCollectionId && nextCollectionId) {
-      appendPostToCollection(nextCollectionId, res);
-    } else if (prevCollectionId && !nextCollectionId) {
-      removePostFromCollection(prevCollectionId, res.id);
-    } else if (prevCollectionId === nextCollectionId) {
-      updatePostInCollection(prevCollectionId, res);
-    } else {
-      // prev !== next (A → B)
-      removePostFromCollection(prevCollectionId!, res.id);
-      appendPostToCollection(nextCollectionId!, res);
-    }
-    queryClient.invalidateQueries({
-      queryKey: ["collections"],
-      refetchType: "inactive",
-    });
     router.push(`/post/${res.slug}`);
     if (prevIsTemp) openToast(false, "글 작성을 완료하였습니다.", 1);
   };
 
-  const handleNewPost = (res: { post: Post; tag: Tag[] }) => {
-    insertNewPostCache(["post"], res.post);
+  const handleNewPost = (res: SavedPost) => {
+    insertNewPostCache(res.post);
 
-    queryClient.invalidateQueries({ queryKey: ["post"], exact: true });
+    queryClient.invalidateQueries({ queryKey: postListKey(), exact: true });
     updateTagCache(res.tag);
     queryClient.invalidateQueries({ queryKey: ["tag"] }); // 태그 카운트도 최신화
     //관련글 무효화
@@ -395,19 +304,12 @@ export default function WriteClient({ postId }: { postId: string }) {
       queryKey: ["relatedPosts"],
       exact: false,
     });
-    if (res.post.collectionId)
-      appendPostToCollection(res.post.collectionId, res.post);
-
     router.push(`/post/${res.post.slug}`);
     openToast(false, "글 작성을 완료하였습니다.", 1);
   };
 
   const updateMuate = useMutation<
-    QueryResponse<{
-      post: Post;
-      tag: Tag[];
-      collection: { id: string; slug: string } | null;
-    }>,
+    QueryResponse<UpdatedPost>,
     Error,
     PostPayload
   >({
@@ -424,7 +326,8 @@ export default function WriteClient({ postId }: { postId: string }) {
       if (!result.ok) throw new Error(result.error);
       return result;
     },
-    onSuccess: (res) => {
+    onSuccess: async (res) => {
+      await refreshPostCollections(res.data.previousCollectionId, res.data.post.collectionId);
       if (res.data.post.isTemp) updateTempPost(res.data.post); //임시글 수정
       else if (isValidPostId && result?.ok)
         handleUpdatePost(res.data.post, result.data.isTemp);
@@ -435,11 +338,7 @@ export default function WriteClient({ postId }: { postId: string }) {
   });
 
   const writeMutate = useMutation<
-    QueryResponse<{
-      post: Post;
-      tag: Tag[];
-      collection: { id: string; slug: string } | null;
-    }>,
+    QueryResponse<SavedPost>,
     Error,
     PostPayload
   >({
@@ -453,7 +352,8 @@ export default function WriteClient({ postId }: { postId: string }) {
       if (!result.ok) throw new Error(result.error);
       return result;
     },
-    onSuccess: (res) => {
+    onSuccess: async (res) => {
+      await refreshPostCollections(null, res.data.post.collectionId);
       if (res.data.post.isTemp) insertTempPost(res.data.post);
       else {
         handleNewPost(res.data);
@@ -502,6 +402,11 @@ export default function WriteClient({ postId }: { postId: string }) {
   const createSlug = (title: string) => new Slugger().slug(title);
 
   const onMutatProcess = async (postProcess: number) => {
+    // 업로드 중인 본문에는 저장할 수 없는 임시 이미지 주소가 들어 있다.
+    if (pendingImageUploads > 0) {
+      return openToast(true, "본문 이미지 업로드가 끝난 뒤 다시 시도해주세요.", 1);
+    }
+
     const { isOk, msg } = validate();
     if (!isOk) return openToast(true, msg, 1);
 

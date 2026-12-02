@@ -8,6 +8,8 @@ import {
   QueryClient,
 } from "@tanstack/react-query";
 import { Metadata } from "next";
+import Link from "next/link";
+import { FiArrowLeft } from "react-icons/fi";
 
 // app/posts/[postId]/page.tsx
 interface PageProps {
@@ -49,10 +51,8 @@ export default async function CollectionDetail({ params }: PageProps) {
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <div className="layout relative h-full">
-        <h2 className="section-label">
-          컬렉션
-        </h2>
+      <div className="archive-collection-detail">
+        <Link href="/collections" className="archive-back-link"><FiArrowLeft aria-hidden="true" /> 컬렉션 목록</Link>
         <CollectionsBody collectionId={colletionData.id} />
       </div>
     </HydrationBoundary>

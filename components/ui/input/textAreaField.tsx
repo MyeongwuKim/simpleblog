@@ -1,32 +1,20 @@
-import { Textarea } from "flowbite-react";
+"use client";
 
-import { forwardRef, TextareaHTMLAttributes } from "react";
+import { forwardRef, useId, type TextareaHTMLAttributes } from "react";
 
-type TextAreaFieldProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "size">;
+type TextAreaFieldProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "size"> & { label?: string };
 
-/** 값·입력 이벤트·스타일을 공용 입력창에 전달한다. ref는 제목 높이 조절 등에 사용할 실제 textarea를 가리킨다. */
-export const TextAreaField = forwardRef<HTMLTextAreaElement, TextAreaFieldProps>(({
-  className = "",
-  ...rest
-}, ref) => {
-  return (
-    <Textarea
-      {...rest}
-      ref={ref}
-      applyTheme={{
-        colors: {
-          gray: "replace",
-        },
-      }}
-      theme={{
-        base: "focus:ring-0 resize-none outline-none",
-        colors: {
-          gray: "text-text1 placeholder-gray-500  bg-background1 border-border1 focus:border-cyan-500",
-        },
-      }}
-      className={`rounded-md text-text2 focus:outline-0 w-full h-full ${className}`}
-    />
-  );
-});
-
+/** 여러 줄 입력의 HTML 속성과 ref를 전달한다. label이 있으면 플로팅 필드를 사용하고 글 작성 제목은 문서형 스타일을 유지한다. */
+export const TextAreaField = forwardRef<HTMLTextAreaElement, TextAreaFieldProps>(
+  ({ className = "", label, id, placeholder, ...rest }, ref) => {
+    const generatedId = useId();
+    const inputId = id ?? generatedId;
+    const textarea = <textarea {...rest} id={inputId} placeholder={label ? placeholder || " " : placeholder} ref={ref} className={`archive-textarea ${label ? "" : className}`} />;
+    if (!label) return textarea;
+    return <div className={`archive-floating-control archive-floating-textarea ${className}`}>
+      {textarea}
+      <label className="archive-floating-label" htmlFor={inputId}>{label}</label>
+    </div>;
+  }
+);
 TextAreaField.displayName = "TextAreaField";

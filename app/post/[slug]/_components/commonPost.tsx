@@ -9,9 +9,9 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { Collection, Image as ImageType, Post, Tag } from "@prisma/client";
+import { Collection, Image as ImageType, Tag } from "@prisma/client";
 import { formateDate, getDeliveryDomain } from "@/app/hooks/useUtil";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import PostMarkdown from "@/components/write/reactMD";
 
@@ -19,26 +19,21 @@ import {
   fetchSiblingPost,
   type PostImageData,
   type PostLinkData,
+  type PostListItemData,
 } from "@/app/lib/fetchers/post";
-import { collectionPostsQuery } from "@/app/lib/queries/collections";
-import { postDetailQuery } from "@/app/lib/queries/post";
+import { postDetailQuery, postListKey } from "@/app/lib/queries/post";
 
 import { useSession } from "next-auth/react";
 
 import Image from "next/image";
-import {
-  IoChevronBack,
-  IoChevronDown,
-  IoChevronForward,
-  IoChevronUp,
-} from "react-icons/io5";
+import { FiArrowLeft } from "react-icons/fi";
 import { useUI } from "@/components/providers/uiProvider";
 import PostSkeleton from "@/components/ui/skeleton";
 import RelatedPosts from "./relatedPosts";
 import PostActions from "./postActions";
-import TagItem from "@/components/ui/items/tagItem";
 import FooterItem from "@/components/ui/items/postFooterItem";
-import { usePostDetailContext } from "@/components/providers/postDetailProvider";
+import ReadingProgress from "./readingProgress";
+import PostCollectionNav from "./postCollectionNav";
 
 const PostSide = dynamic(() => import("./postSide"), {
   ssr: false,
@@ -59,9 +54,9 @@ export default function CommonPost({ postId, collection }: CommonPostProps) {
   const { openToast } = useUI();
   const hasTrackedViewRef = useRef(false);
   const postQuery = postDetailQuery(postId);
-  //POST DELETE
+  /** 삭제 성공 시 기본 목록과 필터 목록의 모든 캐시 페이지에서 글을 제거한다. */
   const { mutate, isPending } = useMutation<
-    QueryResponse<{ post: Post; tag: Tag[] }>,
+    QueryResponse<{ tag: Tag[] }>,
     Error
   >({
     mutationFn: async () => {
@@ -75,12 +70,10 @@ export default function CommonPost({ postId, collection }: CommonPostProps) {
       return result;
     },
     onSuccess: async (res) => {
-      queryClient.setQueryData<
-        InfiniteData<{
-          data: Post[];
-          nextCursor?: string;
-        }>
-      >(["post"], (oldData) => {
+      const postLists = { queryKey: postListKey() };
+      // 삭제 전에 시작한 목록 요청이 끝나도 제거한 글이 캐시에 다시 들어오지 않게 한다.
+      await queryClient.cancelQueries(postLists);
+      queryClient.setQueriesData<InfiniteData<InfiniteResponse<PostListItemData>>>(postLists, (oldData) => {
         if (!oldData) return oldData;
         return {
           ...oldData,
@@ -122,8 +115,10 @@ export default function CommonPost({ postId, collection }: CommonPostProps) {
       openToast(false, "성공적으로 삭제하였습니다.", 1);
       route.replace("/");
       queryClient.setQueryData(postQuery.queryKey, undefined);
-      queryClient.invalidateQueries({ queryKey: ["post"], exact: true });
+      queryClient.invalidateQueries(postLists);
       queryClient.invalidateQueries({ queryKey: ["tag"] });
+      // 삭제된 글의 썸네일이 컬렉션 폴더에 남지 않게 피드를 갱신한다.
+      queryClient.invalidateQueries({ queryKey: ["collections"], exact: true });
     },
     onError: (error) => openToast(true, error.message, 1),
   });
@@ -169,7 +164,6 @@ export default function CommonPost({ postId, collection }: CommonPostProps) {
     staleTime: 0,
   });
 
-  const headRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!postData?.ok || session || hasTrackedViewRef.current) return;
@@ -186,42 +180,22 @@ export default function CommonPost({ postId, collection }: CommonPostProps) {
   }
 
   return (
-    <>
-      <div className="layout h-full relative">
-        <PostHead
-          ref={headRef}
-          title={postData.data.title}
-          tag={postData.data.tag}
-          createdAt={postData.data.createdAt}
-          postId={postData.data.id}
-          mutate={mutate}
-        />
-        <PostSide headRef={headRef} content={postData.data.content} />
-
-        {collection && (
-          <CollectionListBox
-            postId={postId}
-            collectionId={collection.id}
-            slug={collection.slug}
-          />
-        )}
-
-        <PostBody
-          content={postData.data.content}
-          thumbnail={postData.data.thumbnail}
-          images={postData.data.images}
-          thumbData={postData.data.thumbData}
-        />
-        <div className="w-full h-[1px] bg-text4 mt-20" />
-
-        <PostFooter
-          next={sibData?.data.next}
-          prev={sibData?.data.prev}
-          isError={sibError}
-        />
-      </div>
-      <RelatedPosts postId={postId} tags={postData.data.tag.map((tag) => tag.body)} />
-    </>
+    <div className="archive-reading">
+      <ReadingProgress postId={postId} />
+      <Link href="/" className="archive-back-link"><FiArrowLeft aria-hidden="true" /> 게시글 목록</Link>
+      <article className="archive-reader-grid">
+        <PostHead title={postData.data.title} tag={postData.data.tag} createdAt={postData.data.createdAt} postId={postData.data.id} mutate={mutate} />
+        <div className="archive-series-slot">
+          {collection && <PostCollectionNav postId={postId} collectionId={collection.id} slug={collection.slug} />}
+        </div>
+        <PostSide content={postData.data.content} />
+        <PostBody content={postData.data.content} thumbnail={postData.data.thumbnail} images={postData.data.images} thumbData={postData.data.thumbData} />
+        <div className="archive-reading-end">
+          <PostFooter next={sibData?.data.next} prev={sibData?.data.prev} isError={sibError} />
+          <RelatedPosts postId={postId} tags={postData.data.tag.map((tag) => tag.body)} />
+        </div>
+      </article>
+    </div>
   );
 }
 
@@ -255,12 +229,12 @@ export function PostBody({
     !!thumbnail && !!firstImageId && thumbnail === firstImageId;
 
   return (
-    <div id="post-body" className="mt-10 mb-16 min-h-[100px]">
+    <div id="post-body" className="archive-post-body min-h-[100px]">
       {!shouldHideThumbnail && thumbnail && thumbData && (
-        <div className="w-full max-w-[768px] mx-auto flex justify-center">
+        <div className="archive-post-cover">
           <Image
             src={getDeliveryDomain(thumbnail, "public")}
-            alt="post-thumbnail"
+            alt=""
             width={thumbData.width ?? 768}
             height={thumbData.height ?? 432}
             className="h-auto w-full object-contain"
@@ -282,56 +256,26 @@ interface HeadProps {
   postId: string;
   mutate: UseMutateFunction;
 }
-const PostHead = React.forwardRef<HTMLDivElement, HeadProps>(
-  ({ tag, title, createdAt, postId, mutate }, ref) => {
-    const { data: session } = useSession();
-    const route = useRouter();
-    const { openModal } = useUI();
+/** 제목, 작성일, 태그와 작성자 전용 작업을 읽기 화면의 헤더에 배치한다. */
+function PostHead({ tag, title, createdAt, postId, mutate }: HeadProps) {
+  const { data: session } = useSession();
+  const { openModal } = useUI();
+  const removeEvt = async () => {
+    const result = await openModal("CONFIRM", { title: "글 삭제", msg: "글을 지우시겠습니까?", btnMsg: ["취소", "확인"] });
+    if (result) mutate();
+  };
+  return <header id="post-head" className="post-detail-heading archive-post-heading">
+    <h1>{title}</h1>
+    <div className="archive-post-metadata">
+      <time dateTime={new Date(createdAt).toISOString()}>{formateDate(createdAt, "NOR")}</time>
+      {session && <PostActions postId={postId} onDelete={removeEvt} />}
+    </div>
+    {tag.length > 0 && <div className="archive-post-tags">
+      {tag.map((item) => <Link key={item.body} href={`/?tag=${encodeURIComponent(item.body)}`}>#{item.body}</Link>)}
+    </div>}
+  </header>;
+}
 
-    const removeEvt = async () => {
-      const result = await openModal("CONFIRM", {
-        title: "글 삭제",
-        msg: "글을 지우시겠습니까?",
-        btnMsg: ["취소", "확인"],
-      });
-
-      if (result) mutate();
-    };
-
-    const tagItemClick = useCallback((body: string) => {
-      route.push(`/?tag=${body}`);
-    }, [route]);
-    return (
-      <div id="post-head" className="post-detail-heading">
-        <h1 ref={ref} className="mb-6">
-          {title}
-        </h1>
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
-          <time className="text-[13px] text-text3" dateTime={new Date(createdAt).toISOString()}>
-            {formateDate(createdAt, "NOR")}
-          </time>
-          {session && <PostActions postId={postId} onDelete={removeEvt} />}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {tag.length <= 0 ? (
-            <span className="text-text3">등록된 태그가 없습니다.</span>
-          ) : (
-            tag.map((v) => (
-              <TagItem
-                clickEvt={tagItemClick}
-                clickValueType="body"
-                body={v.body}
-                id={""}
-                key={v.body}
-                text={v.body}
-              />
-            ))
-          )}
-        </div>
-      </div>
-    );
-  }
-);
 interface PostFooterProps {
   next: PostLinkData | null | undefined;
   prev: PostLinkData | null | undefined;
@@ -350,139 +294,3 @@ function PostFooter({ next, prev, isError }: PostFooterProps) {
     </nav>
   );
 }
-
-function CollectionListBox({
-  collectionId,
-  slug,
-  postId,
-}: {
-  collectionId: string;
-  slug: string;
-  postId: string;
-}) {
-  const {
-    data: collectionData,
-    isLoading,
-    isError,
-  } = useQuery(collectionPostsQuery(collectionId));
-  const { collectionOpen, setCollectionOpen } = usePostDetailContext();
-
-  const route = useRouter();
-  const [activeIndex, setActiveIndex] = useState(0);
-
-  const items = useMemo(
-    () => collectionData?.data.items ?? [],
-    [collectionData?.data.items]
-  );
-
-  const canPrev = activeIndex > 0;
-  const canNext = activeIndex < items.length - 1;
-
-  useEffect(() => {
-    if (!postId || items.length === 0) return;
-
-    const idx = items.findIndex((item) => item.id === postId);
-
-    if (idx !== -1) {
-      setActiveIndex(idx);
-    }
-  }, [postId, items]);
-
-  if (isLoading || isError || !collectionData) return null;
-
-  return (
-    <div className="rounded-sm border border-border1 p-5 mt-8">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-semibold text-text2">
-          <Link href={`/collections/${slug}`}>{collectionData.data.title}</Link>
-        </h2>
-      </div>
-
-      {/* Content */}
-      {collectionOpen && (
-        <ul className="mt-6 space-y-3">
-          {items.map((post, idx) => {
-            const active = idx === activeIndex;
-
-            return (
-              <li
-                key={post.id}
-                className="flex gap-2 text-lg transition-colors text-text2"
-              >
-                {idx + 1}.
-                <Link
-                  className={`hover:underline ${
-                    active ? "text-text5" : "text-primary"
-                  }`}
-                  href={`/post/${post.slug}`}
-                >
-                  {post.title}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-
-      {/* Footer */}
-      <div className="mt-6 flex items-center justify-between text-text3">
-        {/* 숨기기 */}
-        <button
-          className="flex items-center gap-1 hover:text-text2 cursor-pointer"
-          onClick={() => setCollectionOpen(!collectionOpen)}
-        >
-          {collectionOpen ? (
-            <>
-              <IoChevronUp /> 숨기기
-            </>
-          ) : (
-            <>
-              <IoChevronDown /> 펼치기
-            </>
-          )}
-        </button>
-
-        {/* 🔥 글 이동 + 넘버링 */}
-        {items.length > 1 && (
-          <div className="flex items-center gap-3">
-            {/* 이전 글 */}
-            <button
-              disabled={!canPrev}
-              onClick={() => {
-                if (!canPrev) return;
-                route.push(`/post/${items[activeIndex - 1].slug}`);
-              }}
-              className={`p-1 ${
-                canPrev ? "hover:text-text2 cursor-pointer" : "opacity-30"
-              }`}
-            >
-              <IoChevronBack size={18} />
-            </button>
-
-            {/* ✅ 라우트 기준 넘버링 */}
-            <span className="text-sm">
-              {activeIndex + 1} / {items.length}
-            </span>
-
-            {/* 다음 글 */}
-            <button
-              disabled={!canNext}
-              onClick={() => {
-                if (!canNext) return;
-                route.push(`/post/${items[activeIndex + 1].slug}`);
-              }}
-              className={`p-1 ${
-                canNext ? "hover:text-text2 cursor-pointer" : "opacity-30"
-              }`}
-            >
-              <IoChevronForward size={18} />
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-PostHead.displayName = "PostHead";

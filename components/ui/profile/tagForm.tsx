@@ -1,6 +1,6 @@
 "use client";
 import { useCallback } from "react";
-import TagItem from "../items/tagItem";
+import { FiX } from "react-icons/fi";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchTagList, type TagListItem } from "@/app/lib/fetchers/tag";
 import { Skeleton } from "../skeleton";
@@ -13,10 +13,11 @@ interface Tag {
   count: number; // 글 개수
 }
 
+/** 등록된 태그와 공개 글 수를 표시하고, 삭제 확인 후 기존 태그 삭제 기능을 실행한다. */
 export default function TagForm() {
   const queryClient = useQueryClient();
   const { openModal, openToast } = useUI();
-  const { isLoading, data: tagResult } = useQuery({
+  const { isLoading, data: tagResult, isError, refetch } = useQuery({
     queryKey: ["tag"],
     queryFn: fetchTagList,
   });
@@ -74,29 +75,13 @@ export default function TagForm() {
     }
   }, [mutate, openModal]);
 
-  return (
-    <div className="rounded-xl shadow  space-y-4">
-      <h2 className="text-lg font-bold text-text1 mb-2">태그 관리</h2>
-
-      <div className="flex gap-2 flex-wrap">
-        {isLoading || !tagResult ? (
-          Array.from({ length: 8 }, (_, i) => (
-            <Skeleton key={i} className="h-5 w-14" />
-          ))
-        ) : tags.length === 0 ? (
-          <span className="text-text3"> 등록된 태그 정보가 없습니다.</span>
-        ) : (
-          tags.map((tag) => (
-            <div key={tag.body} className="flex-none">
-              <TagItem
-                clickEvt={handleDelete}
-                id={tag.id}
-                text={`${tag.body}(${tag._count.posts})`}
-              />
-            </div>
-          ))
-        )}
-      </div>
+  return <section className="archive-settings-card" aria-labelledby="tag-settings-title">
+    <header className="archive-settings-heading"><div><h2 id="tag-settings-title">태그 관리</h2><p>등록된 태그와 연결된 게시글 수입니다.</p></div><span className="archive-settings-count">{tags.length}개</span></header>
+    <div className="archive-tag-list">
+      {isLoading ? Array.from({ length: 5 }, (_, index) => <Skeleton key={index} className="h-10 w-20" />)
+        : isError || !tagResult?.ok ? <button type="button" className="archive-settings-secondary" onClick={() => void refetch()}>태그 다시 불러오기</button>
+        : tags.length === 0 ? <span className="text-text2">등록된 태그가 없습니다.</span>
+        : tags.map((tag) => <div key={tag.id} className="archive-tag-chip"><span>{tag.body}</span><small>{tag._count.posts}</small><button type="button" onClick={() => handleDelete(tag.id)} aria-label={`${tag.body} 태그 삭제`}><FiX aria-hidden="true" /></button></div>)}
     </div>
-  );
+  </section>;
 }

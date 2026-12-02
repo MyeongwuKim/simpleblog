@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Session } from "next-auth";
 import CommentsLayout from "@/app/comments/_components/commentsLayout";
@@ -30,4 +30,17 @@ test("세션 확인 중에는 입력창을 숨기고 확인된 로그인 상태�
   rerender(<CommentsLayout />);
   expect(screen.getByRole("textbox", { name: "이름" })).toBeInTheDocument();
   expect(screen.getByRole("textbox", { name: "내용" })).toBeInTheDocument();
+});
+
+test("내용에 입력한 글자 수와 길이 제한을 안내한다", () => {
+  mockSessionState = { data: null, status: "unauthenticated" };
+  const client = new QueryClient();
+  render(<CommentsLayout />, {
+    wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+  });
+  const field = screen.getByRole("textbox", { name: "내용" });
+  expect(field).toHaveAccessibleDescription("10~300자 · 0/300");
+  fireEvent.change(field, { target: { value: "안녕하세요" } });
+  expect(field).toHaveAccessibleDescription("10~300자 · 5/300");
+  expect(screen.getByRole("button", { name: "방명록 남기기" })).toBeInTheDocument();
 });

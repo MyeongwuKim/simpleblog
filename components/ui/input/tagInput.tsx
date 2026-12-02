@@ -1,115 +1,101 @@
 "use client";
 
-import { useCallback, useDeferredValue, useRef, useState } from "react";
-import TagItem from "../items/tagItem";
+import { useCallback, useDeferredValue, useRef, useState, useId } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { FiX } from "react-icons/fi";
 import TagSuggestionPopup from "@/components/popup/tagSuggestion";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
-const TagInput = ({
-  callback,
-  tags,
-  className,
-}: {
+interface TagInputProps {
   callback?: (tags: string[]) => void;
   tags: string[];
   className?: string;
-}) => {
+  label?: string;
+  showLabel?: boolean;
+  placeholder?: string;
+  splitOnSpace?: boolean;
+  maxTags?: number;
+  maxTagLength?: number;
+  suggestionsEnabled?: boolean;
+}
+
+/** 게시글 태그와 기술 스택을 칩으로 표시한다. 기술 스택은 공백도 구분자로 사용하며 태그 검색은 게시글에서만 요청한다. */
+export default function TagInput({ callback, tags, className, label = "태그", showLabel = false, placeholder = "태그를 입력하세요.", splitOnSpace = false, maxTags, maxTagLength, suggestionsEnabled = true }: TagInputProps) {
   const inputRef = useRef<HTMLInputElement>(null);
-
-  // ✅ 컨트롤드 인풋 상태
+  const id = useId();
   const [input, setInput] = useState("");
-  const [isComposit, setIsComposit] = useState(false);
-
+  const [isComposing, setIsComposing] = useState(false);
+  const reduceMotion = useReducedMotion();
   const deferredInput = useDeferredValue(input);
+  const limitReached = maxTags !== undefined && tags.length >= maxTags;
 
-  const addTag = useCallback(() => {
-    const value = input.trim();
-    if (!value || tags.includes(value)) return;
-    callback?.([...tags, value]);
-    setInput(""); // 컨트롤드라 상태 초기화
-    // 포커스 유지
-    inputRef.current?.focus();
-  }, [tags, callback, input]);
+  const commitTags = useCallback((values: string[]) => {
+    const next = [...tags];
+    for (const raw of values) {
+      const value = raw.trim();
+      if (!value || next.includes(value) || (maxTagLength && value.length > maxTagLength)) continue;
+      if (maxTags !== undefined && next.length >= maxTags) break;
+      next.push(value);
+    }
+    if (next.length !== tags.length) callback?.(next);
+    setInput("");
+  }, [tags, callback, maxTags, maxTagLength]);
 
-  const removeTag = useCallback(
-    (index: number) => {
-      callback?.(tags.filter((_, i) => i !== index));
-    },
-    [tags, callback]
-  );
-
-  // ✅ 자동완성: 조합 중에는 호출 안 함, 2자 이상부터
+  const removeTag = (index: number) => callback?.(tags.filter((_, i) => i !== index));
   const { data: tagData, isLoading } = useQuery<QueryResponse<{ body: string }[]>>({
     queryKey: ["tag", deferredInput],
     queryFn: async () => {
-      const q = deferredInput.trim();
-      if (q.length < 2) return { data: [] };
-      const res = await fetch(`/api/tag/search?q=${encodeURIComponent(q)}`);
+      const res = await fetch(`/api/tag/search?q=${encodeURIComponent(deferredInput.trim())}`);
       return res.json();
     },
-    enabled: deferredInput.trim().length >= 2,
+    enabled: suggestionsEnabled && !isComposing && deferredInput.trim().length >= 2,
+    placeholderData: keepPreviousData,
   });
-
-  const suggestions = tagData?.data?.map((t) => t.body) ?? [];
-  const hasSuggestions = suggestions.length > 0;
-
+  const suggestions = suggestionsEnabled ? (tagData?.data?.map((t) => t.body) ?? []).filter((tag) => !tags.includes(tag)) : [];
   return (
-    <div id="tagInputWrapper" className={`relative flex flex-wrap gap-2 items-center ${className ?? ""}`}>
-      {tags.map((v, i) => (
-        <TagItem id="" mode="normal" clickEvt={() => removeTag(i)} text={v} key={`${v}-${i}`} />
-      ))}
-
-      <div className="relative">
+    <div className={`archive-tag-input ${className ?? ""}`} onClick={(event) => { if (event.target === event.currentTarget) inputRef.current?.focus(); }}>
+      {showLabel && <label htmlFor={id} className="archive-field-caption archive-tag-caption">{label}</label>}
+      <AnimatePresence initial={false}>
+        {tags.map((tag, index) => (
+          <motion.span key={tag} layout={!reduceMotion} className="archive-input-chip" initial={reduceMotion ? false : { opacity: 0, scale: .90 }} animate={{ opacity: 1, scale: 1 }} exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: .90 }} transition={{ duration: .16 }}>
+            <span>{tag}</span><button type="button" aria-label={`${tag} 제거`} onClick={() => removeTag(index)}><FiX aria-hidden="true" /></button>
+          </motion.span>
+        ))}
+      </AnimatePresence>
+      <div className="archive-tag-entry">
         <input
-          ref={inputRef}
-          id="tagInputItem"
-          value={input}
-          onChange={(e) => {
-            // 조합 중에도 화면 값은 업데이트해도 됨 (호출은 enabled로 막음)
-            setInput(e.target.value);
+          ref={inputRef} id={id} aria-label={label} value={input} disabled={limitReached} maxLength={maxTagLength}
+          onChange={(event) => {
+            const value = event.target.value;
+            // 모바일 키보드는 Space keydown 없이 입력값만 바꾸는 경우도 처리한다.
+            if (splitOnSpace && !isComposing && /[\s,]/.test(value)) {
+              const parts = value.split(/[\s,]+/);
+              const tail = parts.pop() ?? "";
+              commitTags(parts); setInput(tail);
+            } else setInput(value);
           }}
-          onCompositionStart={() => setIsComposit(true)}
-          onCompositionEnd={(e) => {
-            setIsComposit(false);
-            const val = (e.target as HTMLInputElement).value; // or e.currentTarget.value
-            setInput(val);
+          onCompositionStart={() => setIsComposing(true)}
+          onCompositionEnd={(event) => { setIsComposing(false); setInput(event.currentTarget.value); }}
+          onBlur={() => { if (splitOnSpace && input.trim() && !isComposing) commitTags([input]); }}
+          onPaste={(event) => {
+            if (!splitOnSpace) return;
+            const value = event.clipboardData.getData("text");
+            if (!/[\s,]/.test(value)) return;
+            event.preventDefault(); commitTags((input + value).split(/[\s,]+/));
           }}
-          onKeyDown={(e) => {
-            if (isComposit) return;
-
-            if (e.key === "Backspace") {
-              if (input.length <= 0 && tags.length > 0) {
-                removeTag(tags.length - 1);
-                e.preventDefault();
-              }
-            } else if (e.key == "Enter" || e.key == ",") {
-              const value = inputRef.current?.value.trim();
-              if (value) {
-                setInput("");
-                addTag(); // 값이 있으면 addTag 호출
-              }
-              e.preventDefault();
+          onKeyDown={(event) => {
+            if (isComposing || event.nativeEvent.isComposing || event.keyCode === 229) return;
+            if (event.key === "Backspace" && !input && tags.length) { removeTag(tags.length - 1); event.preventDefault(); }
+            else if (event.key === "Enter" || event.key === "," || (splitOnSpace && event.key === " ")) {
+              event.preventDefault(); commitTags([input]);
             }
           }}
-          placeholder="태그를 입력하세요."
-          className="flex-grow inline-flex min-w-[8rem] h-[34px] outline-none bg-transparent text-text1 max-w-[192px]"
+          placeholder={limitReached ? "최대 개수 입력됨" : placeholder}
         />
-
-        {/* ✅ 팝업: API 결과를 사용 */}
-        <div className="absolute left-0 top-full mt-2 w-auto z-10">
-          <TagSuggestionPopup
-            visible={!isLoading && hasSuggestions}
-            suggestions={suggestions}
-            onSelectItem={(value) => {
-              setInput("");
-              inputRef.current?.focus();
-              callback?.([...tags, value]);
-            }}
-          />
-        </div>
+        {suggestionsEnabled && <div className="absolute left-0 top-full mt-2 w-auto z-10">
+          <TagSuggestionPopup visible={!isLoading && !isComposing && input.trim().length >= 2 && suggestions.length > 0} suggestions={suggestions} onSelectItem={(value) => { commitTags([value]); inputRef.current?.focus(); }} />
+        </div>}
       </div>
     </div>
   );
-};
-
-export default TagInput;
+}

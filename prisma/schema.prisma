@@ -36,14 +36,16 @@ model Video {
 }
 
 model Image {
-  id        String   @id @default(auto()) @map("_id") @db.ObjectId
-  imageId   String   @unique
-  postId    String?  @db.ObjectId
-  post      Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
-  isThumb   Boolean  @default(false)
-  width     Int?
-  height    Int?
-  createdAt DateTime @default(now())
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  imageId        String   @unique
+  postId         String?  @db.ObjectId
+  post           Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  isThumb        Boolean  @default(false)
+  width          Int?
+  height         Int?
+  createdAt      DateTime @default(now())
+  /// 정리 작업이 삭제 대상으로 확보한 이미지는 글에 다시 연결할 수 없다.
+  cleanupPending Boolean?
 }
 
 model Tag {
@@ -99,4 +101,32 @@ model PostViewLog {
   date   DateTime
 
   @@unique([postId, ip, date])
+}
+
+// 포트폴리오의 전시 정보와 공개 여부를 보관한다. 기존 정적 프로젝트도 같은 고유 ID로 수정할 수 있다.
+model PortfolioProjectRecord {
+  id          String               @id @map("_id")
+  name        String
+  kind        String
+  description String
+  stack       String[]
+  href        String
+  poster      String
+  video       String?
+  frames      PortfolioScreen[]
+  highlights  PortfolioHighlight[]
+  isPublished Boolean              @default(true)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+}
+
+type PortfolioScreen {
+  label         String
+  src           String
+  galleryPoster String?
+}
+
+type PortfolioHighlight {
+  title       String
+  description String
 }

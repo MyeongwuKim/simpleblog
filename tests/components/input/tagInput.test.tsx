@@ -1,6 +1,7 @@
+import { useState } from "react";
 import TagInput from "@/components/ui/input/tagInput";
 import renderWithQuery from "@/tests/test-utils";
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 describe("TagInput Test", () => {
@@ -46,7 +47,21 @@ describe("TagInput Test", () => {
     const input = screen.getByPlaceholderText("태그를 입력하세요.");
 
     await user.type(input, "banana");
-    const popup = await screen.findByTestId("suggestion-popup");
-    expect(popup).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId("suggestion-popup")).toBeInTheDocument());
   });
+});
+
+test("기술 스택은 공백·쉼표·Enter로 태그를 만들고 중복 입력 및 게시글 자동완성 요청을 막는다", async () => {
+  const user = userEvent.setup();
+  function StackField() { const [tags, setTags] = useState<string[]>([]); return <TagInput tags={tags} callback={setTags} label="기술 스택" splitOnSpace maxTags={4} suggestionsEnabled={false} />; }
+  renderWithQuery(<StackField />);
+  const input = screen.getByRole("textbox", { name: "기술 스택" });
+  await user.type(input, "React TypeScript,Next.js{Enter}React ");
+  expect(screen.getByRole("button", { name: "React 제거" })).toBeInTheDocument();
+  expect(screen.getAllByText("React")).toHaveLength(1);
+  expect(screen.getByRole("button", { name: "TypeScript 제거" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Next.js 제거" })).toBeInTheDocument();
+  expect(screen.queryByTestId("suggestion-popup")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "React 제거" }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "React 제거" })).not.toBeInTheDocument());
 });

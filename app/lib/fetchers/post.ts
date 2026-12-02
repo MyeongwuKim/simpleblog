@@ -1,7 +1,7 @@
 import type { Collection, Image, Post, Tag } from "@prisma/client";
 import type { FetchFailure, FetchPage, FetchSuccess } from "./types";
 
-export type PostImageData = Omit<Image, "createdAt"> & { createdAt: string };
+export type PostImageData = Omit<Image, "createdAt" | "cleanupPending"> & { createdAt: string };
 
 export type PostListItemData = Pick<Post, "id" | "title" | "slug" | "preview" | "thumbnail"> & {
   createdAt: string;

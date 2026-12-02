@@ -1,5 +1,6 @@
 import getQueryClient from "@/app/hooks/useQueryClient";
 import { fetchProfile } from "@/app/lib/fetchers/profile";
+import AdminWorkspace from "@/components/layout/adminWorkspace";
 import SettingForm from "@/app/setting/_components/settingFrom";
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 
@@ -20,7 +21,7 @@ export default async function Setting() {
         shouldDehydrateQuery: (query) => query.queryKey[0] !== "profile",
       })}
     >
-      <SettingForm />
+      <AdminWorkspace active="settings"><SettingForm /></AdminWorkspace>
     </HydrationBoundary>
   );
 }

@@ -31,6 +31,9 @@ import {
 import { useUI } from "@/components/providers/uiProvider";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
+import Link from "next/link";
+import { FiArrowRight, FiLayers } from "react-icons/fi";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface CollectionBodyProps {
   collectionId: string;
@@ -42,6 +45,7 @@ type MutatePayloadType = {
     order: number;
   }[];
 };
+/** 컬렉션의 제목과 순서대로 등록된 글을 보여주고, 작성자는 기존 편집 기능으로 제목과 순서를 변경할 수 있다. */
 export default function CollectionsBody({ collectionId }: CollectionBodyProps) {
   const queryClient = useQueryClient();
   const { data: session } = useSession();
@@ -51,6 +55,9 @@ export default function CollectionsBody({ collectionId }: CollectionBodyProps) {
 
   const {
     data: collectionData,
+    isLoading,
+    isError,
+    refetch,
   } = useQuery(detailQuery);
 
   const { mutate: updateMutate } = useMutation<
@@ -161,6 +168,8 @@ export default function CollectionsBody({ collectionId }: CollectionBodyProps) {
           };
         }
       );
+      // 순서를 바꾸면 폴더의 첫 세 글도 달라지므로 목록의 미리보기를 다시 조회한다.
+      void queryClient.invalidateQueries({ queryKey: ["collections"], exact: true });
     },
   });
 
@@ -202,7 +211,7 @@ export default function CollectionsBody({ collectionId }: CollectionBodyProps) {
   const [collectionTitle, setCollectionTitle] = useState<string>(
     collectionData?.data.title ?? ""
   );
-  const [items, setItems] = useState<CollectionItemType[]>([]);
+  const [items, setItems] = useState<CollectionItemType[]>(collectionData?.data.items ?? []);
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (collectionData?.data.items) {
@@ -273,18 +282,30 @@ export default function CollectionsBody({ collectionId }: CollectionBodyProps) {
     if (result) deleteMutate();
   };
 
+  if (isLoading) return <div aria-busy="true" aria-label="컬렉션 불러오는 중"><Skeleton className="h-40 w-full" /><Skeleton className="h-24 w-full mt-4" /></div>;
+  if (isError && !collectionData) return <div className="archive-detail-empty" role="alert">컬렉션을 불러오지 못했습니다. <button type="button" onClick={() => void refetch()}>다시 시도</button></div>;
+
   return (
-    <div className="flex flex-col items-stretch w-full gap-4 mt-4">
-      {isModify ? <InputField
+    <div className="archive-collection-content">
+      <header className="archive-collection-intro">
+        <div className="archive-collection-title-block">
+          <div className="archive-collection-meta"><FiLayers aria-hidden="true" /> {items.length}개의 글</div>
+          {isModify ? <InputField
         ref={inputRef}
         size="lg"
         type="text"
         readOnly={!isModify}
         onChange={(e) => setCollectionTitle(e.target.value)}
         value={collectionTitle}
-        className={`w-full h-20 ${!isModify && "pointer-events-none"}`}
+        className="w-full h-20"
+        aria-label="컬렉션 제목"
       /> : <h1 className="collection-detail-title">{collectionTitle}</h1>}
-      <div className={session ? "flex justify-end h-[40px]" : "hidden"}>
+        </div>
+        {!isModify && items.length > 0 && <Link className="archive-start-reading" href={`/post/${items[0].slug}`}>첫 글 읽기 <FiArrowRight aria-hidden="true" /></Link>}
+      </header>
+      <div className="archive-collection-list-header">
+        <h2>읽기 순서</h2>
+        {session && <div className="archive-collection-actions">
         {session &&
           (isModify ? (
             <DefButton
@@ -295,20 +316,21 @@ export default function CollectionsBody({ collectionId }: CollectionBodyProps) {
               onClickEvt={handleApply}
             />
           ) : (
-            <div className="flex gap-2 h-[40px] [&_span]:text-lg [&_span]:text-text3">
-              <span
-                className="cursor-pointer"
+            <div className="flex gap-2">
+              <button type="button"
+                className="archive-collection-action"
                 onClick={() => setIsModify(true)}
               >
                 수정
-              </span>
-              <span className="cursor-pointer" onClick={deleteCollection}>
+              </button>
+              <button type="button" className="archive-collection-action" onClick={deleteCollection}>
                 삭제
-              </span>
+              </button>
             </div>
           ))}
+        </div>}
       </div>
-      <div className={`${isModify && "border-2 border-border1 p-4"}`}>
+      <div className="archive-series-records" data-editing={isModify}>
         <DndContext
           sensors={sensors}
           collisionDetection={closestCenter}
@@ -318,7 +340,7 @@ export default function CollectionsBody({ collectionId }: CollectionBodyProps) {
             items={items.map((i) => i.id)}
             strategy={verticalListSortingStrategy}
           >
-            <div className="post-list">
+            <div className="archive-collection-record-list">
               {items.map((item, i) => (
                 <CollectionDetailItem
                   key={item.id}
@@ -328,6 +350,7 @@ export default function CollectionsBody({ collectionId }: CollectionBodyProps) {
                   detailData={item}
                 />
               ))}
+              {items.length === 0 && <p className="archive-detail-empty">아직 컬렉션에 등록된 글이 없습니다.</p>}
             </div>
           </SortableContext>
         </DndContext>

@@ -141,33 +141,35 @@ export default function CommentsLayout() {
       className="guestbook-form"
     >
       {!session && (
-        <label htmlFor="name">이름
           <InputField
+            label="이름"
             size="sm"
             className="guestbook-name"
             value={name}
             onChange={onChangeText}
             id="name"
-            placeholder="이름"
+            placeholder="닉네임"
             type="text"
           />
-        </label>
       )}
-      <label htmlFor="content">내용
+      <div className="guestbook-field">
         <TextAreaField
+          label="내용"
           value={content}
           maxLength={300}
           id="content"
-          placeholder="남기고 싶은 이야기를 적어주세요. (10자 이상)"
+          aria-describedby="guestbook-length"
+          placeholder="남기고 싶은 이야기를 적어주세요."
           onChange={onChangeText}
         />
-      </label>
+        <div className="guestbook-field-label"><span id="guestbook-length">10~300자 · {content.length}/300</span></div>
+      </div>
       <div className="guestbook-actions">
         <CommentsCaptcha
           captchaKey={captchaKey}
           onTokenChange={setCaptchaToken}
         />
-        <div className="guestbook-submit"><DefButton type="submit" btnColor="cyan" innerItem="댓글 작성" isLoading={isPending} loadingLabel="댓글 등록 중" /></div>
+        <div className="guestbook-submit"><DefButton type="submit" btnColor="cyan" innerItem="방명록 남기기" isLoading={isPending} loadingLabel="방명록 등록 중" /></div>
       </div>
     </form>
   );
