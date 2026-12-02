@@ -21,7 +21,16 @@ const project = { name: "새 프로젝트", kind: "web", description: "실제 �
 function request(value: unknown) { return new NextRequest("http://localhost/api/portfolio", { method: "POST", body: JSON.stringify(value) }); }
 function dbRecord(id: string, published: boolean) { return { id, name: "저장된 프로젝트", kind: "web", description: "설명", stack: [], href: "", poster: "/portfolio/simpleblog/posts.webp", video: null, frames: [], highlights: [], isPublished: published }; }
 
-beforeEach(() => { jest.clearAllMocks(); mockSession.mockResolvedValue({ user: { name: "author" } }); });
+const originalDemo = process.env.NEXT_PUBLIC_DEMO;
+beforeEach(() => {
+  jest.clearAllMocks();
+  process.env.NEXT_PUBLIC_DEMO = "false";
+  mockSession.mockResolvedValue({ user: { name: "author" } });
+});
+afterEach(() => {
+  if (originalDemo === undefined) delete process.env.NEXT_PUBLIC_DEMO;
+  else process.env.NEXT_PUBLIC_DEMO = originalDemo;
+});
 
 test("비로그인 등록 및 미디어 업로드를 거부한다", async () => {
   mockSession.mockResolvedValue(null);
@@ -46,7 +55,25 @@ test("존재하지 않는 프로젝트 수정은 새 레코드로 생성하지 �
   expect(mockUpsert).not.toHaveBeenCalled();
 });
 
-test("기존 정적 프로젝트의 수정과 비공개 상태가 실제 공개 목록에 반영된다", async () => {
+test("운영 DB가 비어 있으면 공개 및 관리 목록에 예시를 표시하지 않는다", async () => {
+  mockFindMany.mockResolvedValue([]);
+  expect(await getManagedPortfolioProjects()).toEqual([]);
+  expect(await getPublicPortfolioProjects()).toEqual([]);
+  mockFindUnique.mockResolvedValue(null);
+  expect((await save(request({ id: "simpleblog", project }))).status).toBe(404);
+  expect(mockUpsert).not.toHaveBeenCalled();
+});
+
+test("운영에서는 실제 저장된 프로젝트의 공개 상태만 반영한다", async () => {
+  mockFindMany.mockResolvedValue([dbRecord("published-project", true), dbRecord("hidden-project", false)]);
+  expect((await getManagedPortfolioProjects()).map(({ id }) => id)).toEqual(["published-project", "hidden-project"]);
+  expect((await getPublicPortfolioProjects()).map(({ id }) => id)).toEqual(["published-project"]);
+});
+
+test("데모에서는 예시를 표시하며 기존 정적 프로젝트 수정과 비공개 상태를 반영한다", async () => {
+  process.env.NEXT_PUBLIC_DEMO = "true";
+  mockFindMany.mockResolvedValue([]);
+  expect((await getPublicPortfolioProjects()).map(({ id }) => id)).toEqual(["simpleblog"]);
   mockUpsert.mockImplementation(({ create }) => Promise.resolve(create));
   expect((await save(request({ id: "simpleblog", project: { ...project, isPublished: false } }))).status).toBe(200);
   mockFindMany.mockResolvedValue([dbRecord("simpleblog", false), dbRecord("published-project", true), dbRecord("hidden-project", false)]);

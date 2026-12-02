@@ -9,6 +9,7 @@ export default async function PortfolioManagePage() {
   const projects = await getManagedPortfolioProjects();
   return <AdminWorkspace active="portfolio">
     <div className="portfolio-manager-toolbar"><span>{projects.length}개의 프로젝트</span><Link className="archive-start-reading" href="/portfolio/manage/new"><FiPlus aria-hidden="true" /> 프로젝트 등록</Link></div>
+    {!projects.length && <p className="archive-detail-empty">아직 등록한 프로젝트가 없습니다.</p>}
     <div className="portfolio-manager-list">{projects.map((project) => <article className="portfolio-manager-item" key={project.id}>
       <div className="portfolio-manager-cover"><Image src={project.media.poster} alt="" width={168} height={106} unoptimized /></div>
       <div className="portfolio-manager-copy"><span className="portfolio-publication" data-published={project.isPublished}>{project.isPublished ? "공개" : "비공개"}</span><h2>{project.name}</h2><p>{project.description}</p></div>

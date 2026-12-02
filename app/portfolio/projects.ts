@@ -10,7 +10,7 @@ export type PortfolioProject = {
   highlights: { title: string; description: string }[];
 };
 
-/** 실제 프로젝트 정보만 전시한다. 프리뷰 구현과 독립적으로 소개·기술 스택·상세 설명을 관리한다. */
+/** 데모 환경에서 포트폴리오 전시를 체험할 수 있도록 제공하는 예시 프로젝트. 운영에서는 DB에 저장된 프로젝트만 사용한다. */
 export const portfolioProjects: PortfolioProject[] = [
   {
     id: "simpleblog",
