@@ -31,6 +31,7 @@ export default function DropdownProfile({ items, clickEvt, profileImg }: Profile
         },
       }}
       dismissOnClick={true}
+      placement="bottom-end"
       renderTrigger={() => (
         <button type="button" aria-label="계정 메뉴" data-testid="dropdown-trigger" className="archive-account-trigger">
           <span className="archive-account-avatar">
