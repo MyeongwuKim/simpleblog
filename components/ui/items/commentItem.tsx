@@ -64,7 +64,7 @@ function CommentItem({ content, createdAt, id, name, isMe }: CommentData) {
       <div className="comment-heading">
         <div className="comment-author">
           <span className="archive-note-avatar" aria-hidden="true">{Array.from(author.trim())[0] || "?"}</span>
-          <div className="archive-note-byline"><span>{author}</span><time className="comment-date" dateTime={new Date(createdAt).toISOString()}>{formatRelativeTime(createdAt)}</time></div>
+          <div className="archive-note-byline"><span>{author}</span><time className="comment-date" dateTime={new Date(createdAt).toISOString()} suppressHydrationWarning>{formatRelativeTime(createdAt)}</time></div>
         </div>
         {session && <button type="button" className="comment-delete" onClick={deleteCommentItem}>삭제</button>}
       </div>

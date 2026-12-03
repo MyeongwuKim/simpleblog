@@ -1,23 +1,29 @@
 /** @jest-environment node */
 
 import { NextRequest } from "next/server";
-import { POST as save } from "@/app/api/portfolio/route";
+import { CLOUDFLARE_IMAGE_DELIVERY_BASE } from "@/app/hooks/useUtil";
+import { GET as list, POST as save } from "@/app/api/portfolio/route";
 import { POST as upload } from "@/app/api/portfolio/upload/route";
-import { getManagedPortfolioProjects, getPublicPortfolioProjects } from "@/app/portfolio/_lib/projectRepository";
+import { getManagedPortfolioProjects, getManagedPortfolioSummaries, getPublicPortfolioPage, getPublicPortfolioProject } from "@/app/portfolio/_lib/projectRepository";
+import { PORTFOLIO_CACHE_TAG, PORTFOLIO_PAGE_SIZE } from "@/app/portfolio/_lib/pagination";
+import { revalidateTag } from "next/cache";
 
 const mockSession = jest.fn();
 const mockFindMany = jest.fn();
 const mockFindUnique = jest.fn();
+const mockCount = jest.fn();
 const mockCreate = jest.fn();
 const mockUpsert = jest.fn();
 jest.mock("next-auth", () => ({ getServerSession: () => mockSession() }));
 jest.mock("@/app/lib/authOptions", () => ({ authOptions: {} }));
 jest.mock("@/app/lib/db", () => ({ db: { portfolioProjectRecord: {
-  findMany: (...args: unknown[]) => mockFindMany(...args), findUnique: (...args: unknown[]) => mockFindUnique(...args), create: (...args: unknown[]) => mockCreate(...args), upsert: (...args: unknown[]) => mockUpsert(...args),
+  findMany: (...args: unknown[]) => mockFindMany(...args), findUnique: (...args: unknown[]) => mockFindUnique(...args), count: (...args: unknown[]) => mockCount(...args), create: (...args: unknown[]) => mockCreate(...args), upsert: (...args: unknown[]) => mockUpsert(...args),
 } } }));
-jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
+jest.mock("next/cache", () => ({ revalidatePath: jest.fn(), revalidateTag: jest.fn(), unstable_cache: (fn: unknown) => fn }));
 
-const project = { name: "새 프로젝트", kind: "web", description: "실제 프로젝트 소개", stack: ["React"], href: "https://example.com", media: { poster: "https://example.com/cover.webp", frames: [] }, highlights: [], isPublished: true };
+const coverId = "a8cdd11c-2baa-4a2e-a4b9-4d1fae0990a9";
+const coverUrl = `${CLOUDFLARE_IMAGE_DELIVERY_BASE}/${coverId}/public`;
+const project = { name: "새 프로젝트", kind: "web", description: "실제 프로젝트 소개", stack: ["React"], href: "https://example.com", media: { poster: coverUrl, frames: [] }, highlights: [], isPublished: true };
 function request(value: unknown) { return new NextRequest("http://localhost/api/portfolio", { method: "POST", body: JSON.stringify(value) }); }
 function dbRecord(id: string, published: boolean) { return { id, name: "저장된 프로젝트", kind: "web", description: "설명", stack: [], href: "", poster: "/portfolio/simpleblog/posts.webp", video: null, frames: [], highlights: [], isPublished: published }; }
 
@@ -26,6 +32,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   process.env.NEXT_PUBLIC_DEMO = "false";
   mockSession.mockResolvedValue({ user: { name: "author" } });
+  mockCount.mockResolvedValue(0);
 });
 afterEach(() => {
   if (originalDemo === undefined) delete process.env.NEXT_PUBLIC_DEMO;
@@ -45,8 +52,51 @@ test("프로젝트를 등록하고 실행 가능한 링크를 거부한다", asy
   expect(result.status).toBe(201);
   expect((await result.json()).data).toMatchObject({ name: project.name, isPublished: true });
   expect(mockCreate).toHaveBeenCalledTimes(1);
+  expect(revalidateTag).toHaveBeenCalledWith(PORTFOLIO_CACHE_TAG);
   expect((await save(request({ project: { ...project, href: "javascript:alert(1)" } }))).status).toBe(400);
   expect(mockCreate).toHaveBeenCalledTimes(1);
+});
+
+test("운영 신규 프로젝트는 Cloudflare에 업로드된 대표·상세 이미지만 저장한다", async () => {
+  mockCreate.mockImplementation(({ data }) => Promise.resolve(data));
+  const outside = "https://example.com/cover.webp";
+  expect((await save(request({ project: { ...project, media: { ...project.media, poster: outside } } }))).status).toBe(400);
+  expect((await save(request({ project: { ...project, media: { ...project.media, frames: [{ label: "외부", src: outside }] } } }))).status).toBe(400);
+  const frames = [{ label: "상세 화면", src: `${CLOUDFLARE_IMAGE_DELIVERY_BASE}/b8cdd11c-2baa-4a2e-a4b9-4d1fae0990a9/public` }];
+  const result = await save(request({ project: { ...project, media: { ...project.media, frames } } }));
+  expect(result.status).toBe(201);
+  expect(mockCreate).toHaveBeenCalledTimes(1);
+  expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ poster: coverUrl, frames }) }));
+});
+
+test("이전에 저장된 이미지 주소는 수정 시 그대로 유지하고 외부 주소를 새로 추가하지 않는다", async () => {
+  const id = "ab5f978c-65d4-48ed-a99c-707d54082afe";
+  const media = { poster: "https://example.com/old.webp", frames: [] };
+  mockFindUnique.mockResolvedValue({ ...dbRecord(id, true), poster: media.poster });
+  mockUpsert.mockImplementation(({ create }) => Promise.resolve(create));
+  expect((await save(request({ id, project: { ...project, media } }))).status).toBe(200);
+  expect((await save(request({ id, project: { ...project, media: { ...media, poster: "https://example.com/new.webp" } } }))).status).toBe(400);
+  expect(mockUpsert).toHaveBeenCalledTimes(1);
+});
+
+test("운영 파일 업로드는 Cloudflare에 전달하고 해당 저장소의 배달 주소를 반환한다", async () => {
+  const priorAccount = process.env.CF_ACCOUNT;
+  const priorToken = process.env.CF_TOKEN;
+  process.env.CF_ACCOUNT = "test-account";
+  process.env.CF_TOKEN = "test-token";
+  const fetchMock = jest.spyOn(global, "fetch").mockResolvedValueOnce(new Response(JSON.stringify({ success: true, result: { id: coverId } }), { status: 200 }));
+  try {
+    const form = new FormData();
+    form.set("file", new File([Buffer.from([137,80,78,71,13,10,26,10,0])], "cover.png", { type: "image/png" }));
+    const response = await upload(new NextRequest("http://localhost/api/portfolio/upload", { method: "POST", body: form }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true, url: coverUrl });
+    expect(fetchMock).toHaveBeenCalledWith("https://api.cloudflare.com/client/v4/accounts/test-account/images/v1", expect.objectContaining({ method: "POST", body: expect.any(FormData) }));
+  } finally {
+    fetchMock.mockRestore();
+    if (priorAccount === undefined) delete process.env.CF_ACCOUNT; else process.env.CF_ACCOUNT = priorAccount;
+    if (priorToken === undefined) delete process.env.CF_TOKEN; else process.env.CF_TOKEN = priorToken;
+  }
 });
 
 test("존재하지 않는 프로젝트 수정은 새 레코드로 생성하지 않는다", async () => {
@@ -58,27 +108,57 @@ test("존재하지 않는 프로젝트 수정은 새 레코드로 생성하지 �
 test("운영 DB가 비어 있으면 공개 및 관리 목록에 예시를 표시하지 않는다", async () => {
   mockFindMany.mockResolvedValue([]);
   expect(await getManagedPortfolioProjects()).toEqual([]);
-  expect(await getPublicPortfolioProjects()).toEqual([]);
+  expect((await getPublicPortfolioPage()).data).toEqual([]);
   mockFindUnique.mockResolvedValue(null);
   expect((await save(request({ id: "simpleblog", project }))).status).toBe(404);
   expect(mockUpsert).not.toHaveBeenCalled();
 });
 
+test("관리 목록에서는 편집 데이터 대신 카드에 필요한 필드만 읽는다", async () => {
+  const summary = { id: "project", name: "저장된 프로젝트", description: "설명", poster: "/portfolio/simpleblog/posts.webp", isPublished: false };
+  mockFindMany.mockResolvedValue([summary]);
+  expect(await getManagedPortfolioSummaries()).toEqual([summary]);
+  expect(mockFindMany).toHaveBeenCalledWith({ orderBy: { createdAt: "desc" }, select: { id: true, name: true, description: true, poster: true, isPublished: true } });
+});
+
 test("운영에서는 실제 저장된 프로젝트의 공개 상태만 반영한다", async () => {
-  mockFindMany.mockResolvedValue([dbRecord("published-project", true), dbRecord("hidden-project", false)]);
+  const records = [dbRecord("published-project", true), dbRecord("hidden-project", false)];
+  mockFindMany.mockImplementation(({ where }) => Promise.resolve(where?.isPublished ? records.filter((project) => project.isPublished) : records));
+  mockCount.mockResolvedValue(1);
   expect((await getManagedPortfolioProjects()).map(({ id }) => id)).toEqual(["published-project", "hidden-project"]);
-  expect((await getPublicPortfolioProjects()).map(({ id }) => id)).toEqual(["published-project"]);
+  expect((await getPublicPortfolioPage()).data.map(({ id }) => id)).toEqual(["published-project"]);
+  expect(mockFindMany).toHaveBeenLastCalledWith(expect.objectContaining({ where: { isPublished: true }, take: PORTFOLIO_PAGE_SIZE + 1 }));
 });
 
 test("데모에서는 예시를 표시하며 기존 정적 프로젝트 수정과 비공개 상태를 반영한다", async () => {
   process.env.NEXT_PUBLIC_DEMO = "true";
   mockFindMany.mockResolvedValue([]);
-  expect((await getPublicPortfolioProjects()).map(({ id }) => id)).toEqual(["simpleblog"]);
+  expect((await getPublicPortfolioPage()).data.map(({ id }) => id)).toEqual(["simpleblog"]);
   mockUpsert.mockImplementation(({ create }) => Promise.resolve(create));
   expect((await save(request({ id: "simpleblog", project: { ...project, isPublished: false } }))).status).toBe(200);
   mockFindMany.mockResolvedValue([dbRecord("simpleblog", false), dbRecord("published-project", true), dbRecord("hidden-project", false)]);
   expect((await getManagedPortfolioProjects()).map(({ id }) => id)).toEqual(["simpleblog", "published-project", "hidden-project"]);
-  expect((await getPublicPortfolioProjects()).map(({ id }) => id)).toEqual(["published-project"]);
+  expect((await getPublicPortfolioPage()).data.map(({ id }) => id)).toEqual(["published-project"]);
+});
+
+test("공개 API는 여섯 건씩 조회하고 다음 페이지는 마지막 커서 뒤부터 읽는다", async () => {
+  const records = Array.from({ length: 10 }, (_, i) => dbRecord(`00000000-0000-0000-0000-${String(i).padStart(12, "0")}`, true));
+  mockCount.mockResolvedValue(records.length);
+  mockFindMany.mockResolvedValueOnce(records.slice(0, 7)).mockResolvedValueOnce(records.slice(6));
+  const first = await (await list(new NextRequest("http://localhost/api/portfolio"))).json();
+  expect(first).toMatchObject({ ok: true, total: 10, nextCursor: records[5].id });
+  expect(first.data).toHaveLength(6);
+  const second = await (await list(new NextRequest(`http://localhost/api/portfolio?cursor=${first.nextCursor}`))).json();
+  expect(second).toMatchObject({ ok: true, total: 10, nextCursor: null });
+  expect(second.data.map(({ id }: { id: string }) => id)).toEqual(records.slice(6).map(({ id }) => id));
+  expect(mockFindMany).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: { id: records[5].id }, skip: 1, take: 7, where: { isPublished: true } }));
+  expect((await list(new NextRequest("http://localhost/api/portfolio?cursor=bad"))).status).toBe(400);
+});
+
+test("첫 페이지 밖의 상세 주소는 공개된 한 건만 조회한다", async () => {
+  mockFindUnique.mockResolvedValueOnce(dbRecord("hidden", false)).mockResolvedValueOnce(dbRecord("visible", true));
+  expect(await getPublicPortfolioProject("hidden")).toBeNull();
+  expect(await getPublicPortfolioProject("visible")).toMatchObject({ id: "visible" });
 });
 
 test("데모에서 실제 이미지 파일을 반환하고 SVG 파일은 거부한다", async () => {

@@ -111,6 +111,7 @@ model PortfolioProjectRecord {
   description String
   stack       String[]
   href        String
+  /// Cloudflare Images 대표 이미지 주소. 데모에서는 로컬 이미지 주소를 사용한다.
   poster      String
   video       String?
   frames      PortfolioScreen[]
@@ -122,6 +123,7 @@ model PortfolioProjectRecord {
 
 type PortfolioScreen {
   label         String
+  /// 프로젝트에 속한 Cloudflare Images 상세 이미지 주소.
   src           String
   galleryPoster String?
 }

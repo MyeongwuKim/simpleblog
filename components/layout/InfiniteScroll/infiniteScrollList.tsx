@@ -13,7 +13,9 @@ interface InfiniteScrollListProps<T> {
   fetchPage: (cursor: string | undefined) => Promise<InfiniteResponse<T>>;
   /** 서버에서 조회한 첫 페이지. 제공되면 캐시가 비어 있을 때 목록을 이 페이지로 시작한다. */
   firstPage?: InfiniteResponse<T>;
-  renderItem: (item: T) => ReactNode;
+  /** 서버가 첫 페이지를 조회한 시각(ms). 사전 로딩된 응답이 오래됐으면 staleTime에 따라 다시 조회한다. */
+  firstPageUpdatedAt?: number;
+  renderItem: (item: T, index: number) => ReactNode;
   skeleton: ComponentType;
   layout: string;
   emptyMessage: string;
@@ -28,6 +30,7 @@ export default function InfiniteScrollList<T>({
   queryKey,
   fetchPage,
   firstPage,
+  firstPageUpdatedAt,
   renderItem,
   skeleton: Skeleton,
   layout,
@@ -47,6 +50,7 @@ export default function InfiniteScrollList<T>({
     queryKey,
     initialPageParam: undefined,
     initialData: firstPage ? { pages: [firstPage], pageParams: [undefined] } : undefined,
+    initialDataUpdatedAt: firstPageUpdatedAt,
     queryFn: async ({ pageParam }) => {
       const page = await fetchPage(pageParam);
       if (!page.ok) {

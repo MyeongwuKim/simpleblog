@@ -4,7 +4,7 @@ import "./pageHeading.css";
 interface PageHeadingProps {
   id: string;
   title: string;
-  description: string;
+  description?: string;
   /** 제목 오른쪽에 정렬 안내 등 읽기 전용 보조 정보를 표시한다. */
   meta?: ReactNode;
 }
@@ -22,7 +22,7 @@ export default function PageHeading({
         <h1 id={id}>{title}</h1>
         {meta && <div className="listing-heading-meta">{meta}</div>}
       </div>
-      <p>{description}</p>
+      {description && <p>{description}</p>}
     </header>
   );
 }

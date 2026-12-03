@@ -1,9 +1,9 @@
 import { FC, useEffect, useMemo, useState } from "react";
-import { CodeProps } from "react-markdown/lib/ast-to-react";
-import runmode, { getLanguage } from "../../../app/lib/runmode";
+import type { CodeProps } from "react-markdown/lib/ast-to-react";
 
 type Token = { text: string; style: string | null };
 
+/** 인라인 코드는 바로 표시하고 언어가 있는 코드 블록에서만 구문 강조 모듈을 로드한다. 모듈 조회 실패 시에도 원문을 읽고 복사할 수 있다. */
 const RemarkCode: FC<CodeProps> = ({ inline, className, children }) => {
   const [tokens, setTokens] = useState<Token[]>([]);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">(
@@ -21,18 +21,18 @@ const RemarkCode: FC<CodeProps> = ({ inline, className, children }) => {
   }, [children]);
 
   useEffect(() => {
+    setTokens([]);
     if (inline || !langName || !body) {
-      setTokens([]);
       return;
     }
 
     let cancelled = false;
 
-    getLanguage(langName).then((language) => {
-      if (!language || cancelled) {
-        setTokens([]);
-        return;
-      }
+    // 방명록이나 일반 문단에는 CodeMirror 언어 모듈을 포함하지 않는다.
+    void import("@/app/lib/runmode").then(async ({ default: runmode, getLanguage }) => {
+      if (cancelled) return;
+      const language = await getLanguage(langName);
+      if (!language || cancelled) return;
 
       const newTokens: Token[] = [];
       runmode(body, language, (text, style) => {
@@ -42,6 +42,8 @@ const RemarkCode: FC<CodeProps> = ({ inline, className, children }) => {
       if (!cancelled) {
         setTokens(newTokens);
       }
+    }).catch(() => {
+      if (!cancelled) setTokens([]);
     });
 
     return () => {

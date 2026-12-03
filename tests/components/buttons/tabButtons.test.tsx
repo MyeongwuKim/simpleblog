@@ -2,9 +2,15 @@ import { render, screen } from "@testing-library/react";
 import TabButtons from "@/components/ui/buttons/TabButtons";
 
 let mockPathname = "/";
+let mockPending = false;
 
 jest.mock("next/navigation", () => ({
   usePathname: () => mockPathname,
+}));
+jest.mock("next/link", () => ({
+  __esModule: true,
+  default: jest.requireActual("next/link").default,
+  useLinkStatus: () => ({ pending: mockPending }),
 }));
 
 beforeAll(() => {
@@ -23,7 +29,7 @@ beforeAll(() => {
   }));
 });
 
-beforeEach(() => { mockPathname = "/"; });
+beforeEach(() => { mockPathname = "/"; mockPending = false; });
 
 describe("TabButtons Test", () => {
   test("게시글·컬렉션·포트폴리오·방명록에 이동할 수 있는 링크를 표시한다", () => {
@@ -46,5 +52,11 @@ describe("TabButtons Test", () => {
     mockPathname = "/collections/react";
     render(<TabButtons />);
     expect(screen.getByRole("link", { name: "컬렉션" })).toHaveAttribute("aria-current", "page");
+  });
+
+  test("라우트 응답 전에도 이동 중 표시를 렌더링한다", () => {
+    mockPending = true;
+    render(<TabButtons />);
+    expect(screen.getAllByRole("status", { name: "페이지 이동 중" }).length).toBeGreaterThan(0);
   });
 });

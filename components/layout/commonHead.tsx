@@ -1,6 +1,6 @@
 "use client";
 import { useTheme } from "next-themes";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, useTransition, type ReactNode } from "react";
 import { TfiWrite } from "react-icons/tfi";
 import { IoSunny, IoMoon } from "react-icons/io5";
 import { useRouter } from "next/navigation";
@@ -13,14 +13,15 @@ import { signIn, signOut } from "next-auth/react";
 import { Skeleton } from "../ui/skeleton";
 import Link from "next/link";
 import Image from "next/image";
+import useBlogSession from "@/app/hooks/useBlogSession";
 
 /** 블로그 이름, 테마 전환과 인증 상태에 맞는 계정 메뉴를 표시한다. 화면별 메뉴를 MainLayout에서 전달받아 헤더 안에 배치한다. */
 export default function Head({ navigation }: { navigation?: ReactNode }) {
   const { setTheme, resolvedTheme } = useTheme();
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [isAuthChecking, setIsAuthChecking] = useState(true);
+  const { isLoggedIn, isAuthChecking } = useBlogSession();
   const [mounted, setMounted] = useState(false);
   const route = useRouter();
+  const [portfolioPending, startPortfolioNavigation] = useTransition();
 
   const { data, isLoading: isProfileLoading } = useProfileQuery({
     enabled: isLoggedIn,
@@ -28,29 +29,6 @@ export default function Head({ navigation }: { navigation?: ReactNode }) {
 
   useEffect(() => {
     setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    let mounted = true;
-    (async () => {
-      try {
-        const response = await fetch("/api/auth/session");
-        const result = await response.json();
-        if (mounted) {
-          setIsLoggedIn(!!result?.user);
-          setIsAuthChecking(false);
-        }
-      } catch {
-        if (mounted) {
-          setIsLoggedIn(false);
-          setIsAuthChecking(false);
-        }
-      }
-    })();
-
-    return () => {
-      mounted = false;
-    };
   }, []);
 
   const loginBtnClick = useCallback(() => {
@@ -87,7 +65,7 @@ export default function Head({ navigation }: { navigation?: ReactNode }) {
           ) : isProfileLoading ? (
             <Skeleton className="h-[35px] w-[35px]" rounded="rounded-full" />
           ) : (
-            <div className="w-auto h-[45px]">
+            <div className="w-auto h-[45px] relative" onPointerEnter={() => route.prefetch("/portfolio/manage/new")} onFocus={() => route.prefetch("/portfolio/manage/new")}>
               <DropdownProfile
                 profileImg={data?.data && data?.data.profileImg}
                 clickEvt={async (content: string) => {
@@ -102,7 +80,7 @@ export default function Head({ navigation }: { navigation?: ReactNode }) {
                       route.push("/write");
                       break;
                     case "포트폴리오 등록":
-                      route.push("/portfolio/manage/new");
+                      startPortfolioNavigation(() => route.push("/portfolio/manage/new"));
                       break;
                     case "로그아웃":
                       signOut();
@@ -117,6 +95,7 @@ export default function Head({ navigation }: { navigation?: ReactNode }) {
                   { content: "로그아웃", icon: HiLogout, value: "로그아웃" },
                 ]}
               />
+              {portfolioPending && <span className="studio-nav-pending" role="status" aria-label="포트폴리오 등록 화면 이동 중" aria-busy="true" />}
             </div>
           )}
         </div>

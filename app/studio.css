@@ -21,6 +21,10 @@
   .blog-brand:hover .blog-brand-mark { transform: none; }
 }
 .studio-header .studio-pill-nav { flex: 0 0 auto; max-width: 100%; }
+.studio-pill-nav .pill-nav__item:has(.studio-nav-pending) { color: var(--color-text5); }
+.studio-nav-pending { position: absolute; z-index: 2; bottom: 4px; left: calc(50% - 9px); width: 18px; height: 2px; border-radius: 2px; background: var(--color-text5); animation: studio-nav-wait .85s ease-in-out infinite alternate; pointer-events: none; }
+@keyframes studio-nav-wait { from { opacity: .45; transform: scaleX(.4); } to { opacity: 1; transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .studio-nav-pending { animation: none; } }
 .studio-header .login-button { border: 1px solid var(--color-border1); border-radius: 7px; color: var(--color-text1); }
 .studio-header .theme-button { border-radius: 8px; }
 .blog-main.studio-main { width: min(100% - 64px, var(--archive-width)); margin-inline: auto; padding-top: 40px; }
@@ -70,10 +74,6 @@
 .studio-gallery-toolbar { border-top: 1px solid #60657b66; display: flex; align-items: center; gap: 12px; padding: 17px 24px; }
 .studio-gallery-open { background: #e0e5ff; color: #25283c; padding: 10px 15px; min-height: 44px; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 650; border-radius: 7px; cursor: pointer; }
 .studio-gallery-open:hover { background: white; }
-.studio-gallery-fallback { height: 100%; display: grid; place-items: center; padding-block: 55px 24px; }
-.studio-gallery-fallback button { height: 100%; width: min(100%, 380px); min-height: 0; cursor: pointer; }
-.studio-gallery-fallback .portfolio-image-sequence { border-radius: 10px; }
-.studio-gallery-fallback img { width: 100%; height: 100%; max-width: 100%; object-fit: contain; border-radius: 10px; }
 /* 실제 기록 목록은 기존의 읽기 리듬을 유지한다. */
 @media (max-width: 767px) {
   :root { --archive-heading-size: 28px; --archive-heading-gap: 22px; }
@@ -183,16 +183,23 @@
 /* 포트폴리오: 원형 갤러리와 실제 캡처를 활용한 전시 목록을 함께 제공한다. */
 .archive-exhibition { display: flex; flex-direction: column; gap: 12px; }
 .archive-portfolio-page .studio-gallery-canvas-wrap { height: clamp(350px, 38vw, 436px); }
-.archive-exhibit-index { display: flex; gap: 10px; min-width: 0; overflow-x: auto; scrollbar-width: thin; padding: 4px; margin: -4px; }
-.archive-exhibit-thumb { display: flex; flex: 1 0 220px; min-width: 0; align-items: center; gap: 12px; text-align: left; padding: 10px; border: 1px solid var(--color-border1); border-radius: 10px; background: var(--color-bg-page2); color: var(--color-text1); cursor: pointer; transition: background .2s ease, border-color .2s ease; }
+.archive-exhibit-index-shell { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; min-width: 0; }
+.archive-exhibit-index-shell[data-overflow="true"] { grid-template-columns: 40px minmax(0, 1fr) 40px; gap: 8px; }
+.archive-exhibit-index { display: flex; gap: 10px; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 4px; }
+.archive-exhibit-index::-webkit-scrollbar { display: none; }
+.archive-exhibit-scroll { display: grid; place-items: center; align-self: center; width: 40px; height: 44px; border: 1px solid var(--color-border1); border-radius: 9px; color: var(--color-text5); background: var(--color-bg-page2); cursor: pointer; }
+.archive-exhibit-scroll svg { width: 21px; height: 21px; }
+.archive-exhibit-scroll:hover { border-color: var(--color-text5); background: var(--archive-paper); }
+.archive-exhibit-scroll:disabled { visibility: hidden; pointer-events: none; }
+@media (max-width: 600px) { .archive-exhibit-index-shell[data-overflow="true"] { grid-template-columns: 32px minmax(0, 1fr) 32px; gap: 4px; } .archive-exhibit-scroll { width: 32px; } }
+.archive-exhibit-thumb { display: flex; flex: 1 0 220px; min-width: 0; align-items: center; gap: 10px; text-align: left; padding: 10px; border: 1px solid var(--color-border1); border-radius: 10px; background: var(--color-bg-page2); color: var(--color-text1); cursor: pointer; transition: background .2s ease, border-color .2s ease; }
 .archive-exhibit-thumb[aria-pressed="true"] { background: var(--archive-paper); border-color: var(--color-text5); }
 .archive-exhibit-thumb:hover { border-color: var(--color-text5); }
-.archive-exhibit-image { position: relative; width: 92px; aspect-ratio: 16/10; overflow: hidden; border-radius: 5px; background: var(--color-background2); flex-shrink: 0; }
+.archive-exhibit-image { position: relative; width: 76px; aspect-ratio: 16/10; overflow: hidden; border-radius: 5px; background: var(--color-background2); flex-shrink: 0; }
 .archive-exhibit-image img { width: 100%; height: 100%; object-fit: cover; }
 .archive-exhibit-thumb-copy { flex: 1; min-width: 0; display: grid; gap: 4px; }
-.archive-exhibit-thumb-copy strong { font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+.archive-exhibit-thumb-copy strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 14px; font-weight: 650; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
 .archive-exhibit-thumb-copy small { font-size: 12px; color: var(--archive-muted); overflow-wrap: anywhere; }
-.archive-exhibit-thumb > svg { flex-shrink: 0; width: 15px; height: 15px; color: var(--color-text5); }
 
 /* 방명록: 기록 작성과 이미 남긴 방문 기록을 독립적인 두 공간으로 배치한다. */
 .archive-guestbook-page .archive-guestbook-layout { width: 100%; display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); align-items: start; gap: 26px; }
@@ -525,6 +532,7 @@
 .portfolio-editor-image-preview { aspect-ratio: 16/10; display: grid; place-items: center; border: 1px solid var(--color-border1); border-radius: 9px; overflow: hidden; background: var(--archive-paper); color: var(--color-text5); }
 .portfolio-editor-image-preview > svg { width: 30px; height: 30px; }
 .portfolio-editor-image-preview img { width: 100%; height: 100%; object-fit: cover; }
+.portfolio-image-field-title { color: var(--color-text1); font-size: 15px; font-weight: 650; }
 .portfolio-editor-image-inputs { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .portfolio-editor .portfolio-file-label { position: relative; display: inline-flex; flex-direction: row; align-items: center; gap: 8px; padding: 9px 12px; min-height: 42px; background: var(--archive-paper); color: var(--color-text5); border: 1px solid var(--color-border1); border-radius: 7px; cursor: pointer; }
 .portfolio-file-label input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }

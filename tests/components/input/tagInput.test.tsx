@@ -1,7 +1,7 @@
 import { useState } from "react";
 import TagInput from "@/components/ui/input/tagInput";
 import renderWithQuery from "@/tests/test-utils";
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 describe("TagInput Test", () => {
@@ -64,4 +64,17 @@ test("기술 스택은 공백·쉼표·Enter로 태그를 만들고 중복 입�
   expect(screen.queryByTestId("suggestion-popup")).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "React 제거" }));
   await waitFor(() => expect(screen.queryByRole("button", { name: "React 제거" })).not.toBeInTheDocument());
+});
+
+test("IME 조합 종료 시 쉼표가 포함된 기술 스택은 바로 태그가 된다", () => {
+  function StackField() { const [tags, setTags] = useState<string[]>([]); return <TagInput tags={tags} callback={setTags} label="기술 스택" splitOnSpace suggestionsEnabled={false} />; }
+  renderWithQuery(<StackField />);
+  const input = screen.getByRole("textbox", { name: "기술 스택" });
+  fireEvent.compositionStart(input);
+  fireEvent.change(input, { target: { value: "React," } });
+  fireEvent.compositionEnd(input, { data: "," });
+  expect(screen.getByRole("button", { name: "React 제거" })).toBeInTheDocument();
+  expect(input).toHaveValue("");
+  fireEvent.change(input, { target: { value: "Next.js，" } });
+  expect(screen.getByRole("button", { name: "Next.js 제거" })).toBeInTheDocument();
 });

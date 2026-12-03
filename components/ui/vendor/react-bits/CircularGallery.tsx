@@ -32,6 +32,8 @@ export interface CircularGalleryProps extends Omit<HTMLAttributes<HTMLDivElement
   grayscale?: boolean;
   showTitles?: boolean;
   snap?: boolean;
+  /** When false, use each card once and stop at the first and last item. */
+  loop?: boolean;
   autoScroll?: number;
   openOnClick?: boolean;
   intro?: boolean;
@@ -60,6 +62,7 @@ type Settings = {
   grayscale: boolean;
   showTitles: boolean;
   snap: boolean;
+  loop: boolean;
   autoScroll: number;
   openOnClick: boolean;
   intro: boolean;
@@ -385,6 +388,7 @@ const CircularGallery = ({
   grayscale = false,
   showTitles = true,
   snap = true,
+  loop = true,
   autoScroll = 0,
   openOnClick = true,
   intro = true,
@@ -423,6 +427,7 @@ const CircularGallery = ({
     grayscale,
     showTitles,
     snap,
+    loop,
     autoScroll,
     openOnClick,
     intro,
@@ -645,8 +650,10 @@ const CircularGallery = ({
       const activeFrame = openFrame(list[wrap(state.active, count)]);
       const spread = Math.max(0, activeFrame.width / 2 - w / 2);
       const activeX = state.active * spacing - scroll;
-      const first = Math.floor((scroll - view.width / 2 - spacing * 2) / spacing);
-      const lastSlot = Math.ceil((scroll + view.width / 2 + spacing * 2) / spacing);
+      const firstVisible = Math.floor((scroll - view.width / 2 - spacing * 2) / spacing);
+      const lastVisible = Math.ceil((scroll + view.width / 2 + spacing * 2) / spacing);
+      const first = s.loop ? firstVisible : Math.max(0, firstVisible);
+      const lastSlot = s.loop ? lastVisible : Math.min(count - 1, lastVisible);
       const next: Card[] = [];
       let lead: Card | null = null;
       for (let slot = first; slot <= lastSlot; slot++) {
@@ -825,10 +832,15 @@ const CircularGallery = ({
       caption.style.fontSize = `${captionSize() * 0.8}px`;
     };
 
-    const nearest = () => Math.round(state.target / Math.max(state.spacing, 1));
+    const boundedSlot = (slot: number) => {
+      const s = settingsRef.current;
+      return s.loop ? slot : clamp(slot, 0, s.items.length - 1);
+    };
+    const nearest = () => boundedSlot(Math.round(state.target / Math.max(state.spacing, 1)));
 
     const setSlot = (slot: number, announce = true) => {
       const s = settingsRef.current;
+      slot = boundedSlot(slot);
       state.target = slot * state.spacing;
       if (slot !== state.active) {
         state.active = slot;
@@ -869,7 +881,7 @@ const CircularGallery = ({
       }
       const idle = now - state.lastInput > 1800;
       const auto =
-        s.autoScroll &&
+        s.loop && s.autoScroll &&
         !reduce &&
         !state.drag &&
         state.open < 0.01 &&
@@ -877,6 +889,12 @@ const CircularGallery = ({
         !state.keyboard &&
         idle;
       if (auto) state.target += s.autoScroll * state.spacing * 0.25 * dt;
+      if (!s.loop) {
+        // Finite galleries never generate wrapped duplicates or scroll beyond their real endpoints.
+        const limit = Math.max(0, (s.items.length - 1) * state.spacing);
+        state.target = clamp(state.target, 0, limit);
+        state.scroll = clamp(state.scroll, 0, limit);
+      }
       const follow = reduce ? 1 : 1 - Math.pow(1 - s.scrollEase, dt * 60);
       const before = state.scroll;
       state.scroll += (state.target - state.scroll) * follow;
@@ -922,7 +940,7 @@ const CircularGallery = ({
         entry.ready = reduce ? 1 : Math.min(1, entry.ready + dt / 0.45);
         settling = true;
       });
-      const slot = auto ? Math.round(state.scroll / Math.max(state.spacing, 1)) : nearest();
+      const slot = auto ? boundedSlot(Math.round(state.scroll / Math.max(state.spacing, 1))) : nearest();
       if (slot !== state.active && !state.drag) {
         state.active = slot;
         const index = wrap(slot, s.items.length);
@@ -933,7 +951,7 @@ const CircularGallery = ({
       draw(metrics);
       placeLabels(metrics);
       const moving =
-        (s.autoScroll && !reduce) ||
+        (s.loop && s.autoScroll && !reduce) ||
         state.scroll !== state.target ||
         state.velocity !== 0 ||
         state.open !== state.openTarget ||
@@ -1125,7 +1143,7 @@ const CircularGallery = ({
       }
       if (event.key === 'Home' || event.key === 'End') {
         event.preventDefault();
-        const base = nearest() - wrap(nearest(), s.items.length);
+        const base = s.loop ? nearest() - wrap(nearest(), s.items.length) : 0;
         setSlot(event.key === 'Home' ? base : base + s.items.length - 1);
         return;
       }
@@ -1191,6 +1209,7 @@ const CircularGallery = ({
 
     const slotFor = (index: number) => {
       const count = settingsRef.current.items.length;
+      if (!settingsRef.current.loop) return clamp(index, 0, count - 1);
       const slot = nearest();
       const base = slot - wrap(slot, count) + index;
       return [base - count, base, base + count].reduce((best, value) =>

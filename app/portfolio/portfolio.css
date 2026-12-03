@@ -1,5 +1,20 @@
 /* 프로젝트 상세의 체험 화면은 실제 프로젝트에 사용한 색상을 그대로 유지한다. */
 .portfolio-page { min-width: 0; }
+/* 다음 커서 응답을 기다리는 동안 아직 없는 오른쪽 작품만 로딩 상태로 표시한다. */
+.portfolio-gallery-next-placeholder { position: absolute; z-index: 2; right: clamp(12px, 4vw, 44px); top: 50%; transform: translateY(-45%) rotate(8deg); width: clamp(112px, 18%, 190px); aspect-ratio: 4 / 5; display: grid; place-items: center; border: 1px dashed #777e97; border-radius: 12px; background: #25293d; color: #cbd2ea; pointer-events: none; }
+.portfolio-gallery-next-placeholder[data-error="true"] { pointer-events: auto; }
+.portfolio-gallery-next-placeholder .portfolio-page-wait { flex-direction: column; text-align: center; gap: 10px; font-size: 12px; line-height: 1.6; transform: rotate(-8deg); }
+.portfolio-page-wait { display: flex; align-items: center; justify-content: center; gap: 9px; color: inherit; font-size: 13px; }
+.portfolio-page-wait svg { width: 20px; height: 20px; }
+.portfolio-page-wait[role="status"] svg { animation: portfolio-page-spin 1.1s linear infinite; }
+.portfolio-list-pagination { display: flex; justify-content: center; align-items: center; min-height: 64px; margin-top: 12px; color: var(--color-text2); }
+@keyframes portfolio-page-spin { to { transform: rotate(360deg); } }
+@media (max-width: 767px) {
+  .portfolio-gallery-next-placeholder { right: 5px; width: 68px; top: 53%; transform: translateY(-45%) rotate(4deg); }
+  .portfolio-gallery-next-placeholder .portfolio-page-wait { font-size: 9px; gap: 7px; transform: rotate(-4deg); }
+  .portfolio-gallery-next-placeholder .portfolio-page-wait svg { width: 17px; height: 17px; }
+}
+@media (prefers-reduced-motion: reduce) { .portfolio-page-wait[role="status"] svg { animation: none; } }
 /* 상세 모달 안에서만 기존 기능 체험 무대를 사용한다. */
 .portfolio-preview {
   --stage-ink: #f5f6fc;
@@ -140,12 +155,16 @@
 
 @media (prefers-reduced-motion: reduce) { .portfolio-stage .spotlight-card__light, .portfolio-stage .spotlight-card__edge { display: none; } }
 
-/* 프로젝트를 고르는 동안에는 화면 썸네일이 주인공이 된다. 호버 시에만 추가 이미지를 순서대로 겹쳐 표시한다. */
-.portfolio-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 390px), 1fr)); align-items: start; gap: 24px; }
-.portfolio-gallery-card { position: relative; min-width: 0; overflow: hidden; border: 1px solid var(--color-border1); border-radius: 15px; background: var(--color-bg-page2); color: var(--color-text1); transition: border-color .25s, box-shadow .25s; }
+/* Masonry: 높이가 다른 실제 프로젝트 카드를 빈칸 없이 행 단위로 배치한다. */
+.portfolio-gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; column-gap: 20px; min-width: 0; }
+.portfolio-gallery[data-packed="true"] { grid-auto-rows: 8px; grid-auto-flow: row dense; }
+.portfolio-gallery[data-count="1"] { grid-template-columns: minmax(0, 1fr); max-width: 680px; margin-inline: auto; }
+.portfolio-masonry-item { min-width: 0; padding-bottom: 20px; }
+.portfolio-gallery-card { position: relative; min-width: 0; overflow: hidden; border: 1px solid var(--color-border1); border-radius: 15px; background: var(--color-bg-page2); color: var(--color-text1); transition: border-color .25s, background-color .25s; }
 .portfolio-card-trigger { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; border-radius: inherit; cursor: pointer; }
-.portfolio-gallery-card:hover, .portfolio-gallery-card:has(.portfolio-card-trigger:focus-visible) { border-color: var(--color-text5); box-shadow: 0 8px 22px color-mix(in srgb, var(--color-text1) 8%, transparent); }
-.portfolio-card-media { position: relative; overflow: hidden; display: grid; place-items: center; aspect-ratio: 16 / 10; background: #384834; }
+.portfolio-gallery-card:hover, .portfolio-gallery-card:has(.portfolio-card-trigger:focus-visible) { border-color: var(--color-text5); background-color: color-mix(in srgb, var(--color-bg-page2) 93%, var(--color-text5)); }
+.portfolio-card-media { position: relative; overflow: hidden; display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 10; max-height: 390px; background: var(--color-background2); }
+.portfolio-card-media .portfolio-image-sequence > img { object-fit: contain; }
 .portfolio-image-sequence { position: relative; width: 100%; height: 100%; overflow: hidden; }
 .portfolio-image-sequence > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .42s cubic-bezier(.16, 1, .3, 1), opacity .2s; }
 .portfolio-image-sequence > .portfolio-preview-frame { opacity: 0; pointer-events: none; transition: opacity .32s ease, transform .5s cubic-bezier(.16,1,.3,1); }
@@ -159,13 +178,16 @@
 .portfolio-card-copy { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 21px 23px 23px; }
 .portfolio-card-copy > div { min-width: 0; }
 .portfolio-card-kind { font-size: 12px; color: var(--color-text5); font-weight: 550; }
-.portfolio-card-copy h2 { margin-top: 4px; font-size: 24px; font-weight: 650; letter-spacing: -.03em; line-height: 1.35; }
+.portfolio-card-copy h2 { margin-top: 4px; font-size: 24px; font-weight: 650; letter-spacing: -.03em; line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; }
 .portfolio-card-description { color: var(--color-text2); font-size: 14px; line-height: 1.65; word-break: keep-all; margin: 9px 0 15px; }
 .portfolio-card-technologies { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--color-text2); }
-.portfolio-card-arrow { display: grid; place-items: center; flex: 0 0 36px; height: 36px; border: 1px solid var(--color-border1); border-radius: 50%; color: var(--color-text5); transition: background-color .2s, transform .25s cubic-bezier(.16, 1, .3, 1); }
+.portfolio-card-arrow { display: grid; place-items: center; flex: 0 0 36px; height: 36px; border: 1px solid var(--color-border1); border-radius: 50%; color: var(--color-text5); transition: background-color .2s, color .2s, border-color .2s, transform .25s cubic-bezier(.16, 1, .3, 1); }
 .portfolio-card-arrow svg { width: 18px; height: 18px; }
-.portfolio-gallery-card:hover .portfolio-card-arrow, .portfolio-gallery-card:has(.portfolio-card-trigger:focus-visible) .portfolio-card-arrow { background: var(--color-background2); transform: translate(2px,-2px); }
+.portfolio-gallery-card:hover .portfolio-card-arrow, .portfolio-gallery-card:has(.portfolio-card-trigger:focus-visible) .portfolio-card-arrow { background: var(--color-text5); border-color: var(--color-text5); color: var(--color-bg-page2); transform: translate(2px,-2px); }
 .portfolio-page .portfolio-card-trigger:focus-visible { outline-offset: -4px; }
+@media (min-width: 1100px) {
+  .portfolio-gallery:not([data-count="1"]):not([data-count="2"]):not([data-count="4"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 
 /* 네이티브 dialog의 모달 동작은 유지하고 카드와 같은 layoutId로 상세 패널을 연결한다. */
 .portfolio-detail-dialog { position: fixed; inset: 0; margin: 0; width: 100%; height: 100%; max-width: none; max-height: none; padding: 24px; border: 0; background: transparent; color: var(--color-text1); overflow: hidden; }
@@ -173,6 +195,7 @@
 .portfolio-detail-dialog::backdrop { background: rgba(18, 24, 18, .58); }
 .portfolio-detail-panel { width: min(100%, 940px); max-height: calc(100dvh - 48px); overflow: auto; overscroll-behavior: contain; background: var(--color-bg-page2); border-radius: 18px; box-shadow: 0 22px 65px rgba(12, 23, 14, .25); scrollbar-width: thin; scrollbar-color: var(--color-background3) transparent; }
 .portfolio-detail-top { position: sticky; z-index: 4; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 17px 24px; background: var(--color-bg-page2); border-bottom: 1px solid var(--color-border1); font-size: 12px; font-weight: 550; color: var(--color-text5); }
+.portfolio-detail-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .portfolio-modal-close { display: grid; place-items: center; width: 40px; height: 40px; flex: 0 0 40px; border: 1px solid var(--color-border1); color: var(--color-text1); border-radius: 50%; cursor: pointer; }
 .portfolio-modal-close svg { width: 20px; height: 20px; }
 .portfolio-modal-close:hover { background: var(--color-background2); }
@@ -211,7 +234,9 @@
 .portfolio-modal-demo [hidden] { display: none; }
 .portfolio-demo-loading { padding: 25px 0; font-size: 13px; color: var(--color-text2); }
 @media (max-width: 767px) {
-  .portfolio-gallery { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .portfolio-gallery { grid-template-columns: minmax(0, 1fr); column-gap: 0; }
+  .portfolio-masonry-item { padding-bottom: 16px; }
+  .portfolio-card-media { max-height: 360px; }
   .portfolio-card-copy { padding: 17px 18px 18px; }
   .portfolio-card-copy h2 { font-size: 21px; }
   .portfolio-card-description { font-size: 13px; }
@@ -231,4 +256,67 @@
 @media (prefers-reduced-motion: reduce) {
   .portfolio-gallery-card, .portfolio-image-sequence > img, .portfolio-card-arrow, .portfolio-detail-frame-controls img { transition: none; }
   .portfolio-gallery-card:hover .portfolio-image-sequence > img, .portfolio-gallery-card:hover .portfolio-card-arrow { transform: none; }
+}
+
+/* 소수 프로젝트는 실제 카드만 배치하고 작은 화면에서 가로 스크롤한다. */
+.studio-compact-gallery {
+  height: 100%; display: flex; align-items: center; justify-content: safe center;
+  gap: clamp(16px, 4vw, 42px); padding: 54px 28px 20px; overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: thin; scrollbar-color: #69718a transparent; scroll-snap-type: x mandatory; min-width: 0;
+}
+.studio-compact-card {
+  display: flex; flex: 0 0 auto; flex-direction: column; gap: 10px; align-items: stretch;
+  width: min(26%, 242px); min-width: 190px; scroll-snap-align: center; cursor: pointer;
+  transform: translateY(4px); transition: transform .3s cubic-bezier(.16,1,.3,1); padding: 0 0 3px;
+}
+.studio-compact-gallery[data-count="1"] .studio-compact-card { width: min(85%, 268px); min-width: 0; transform: none; }
+.studio-compact-gallery[data-count="2"] .studio-compact-card { width: min(38%, 258px); }
+.studio-compact-card-image { position: relative; aspect-ratio: 4/5; max-height: 310px; overflow: hidden; border-radius: 10px; background: #293047; box-shadow: 0 8px 22px #080b1833; }
+.studio-compact-card-image .portfolio-image-sequence > img { object-fit: contain; }
+.studio-compact-card-title { color: #f0f2ff; font-size: 15px; font-weight: 650; line-height: 1.4; text-align: center; overflow-wrap: anywhere; }
+.studio-compact-card[data-active="true"] { transform: translateY(0); }
+.studio-compact-card:hover, .studio-compact-card:focus-visible { transform: translateY(-5px); }
+.studio-compact-card:focus-visible { outline: 2px solid #c0caff; outline-offset: 6px; border-radius: 10px; }
+@media (max-width: 600px) {
+  .studio-compact-gallery { justify-content: safe center; gap: 18px; padding-inline: max(24px, calc((100% - min(76vw, 218px)) / 2)); }
+  .studio-compact-gallery[data-count] .studio-compact-card { width: min(76vw, 218px); min-width: 0; flex-basis: auto; }
+  .studio-compact-card-image { max-height: 218px; }
+  .studio-compact-card-title { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) { .studio-compact-card { transition: none; transform: none !important; } }
+
+/* 한두 작품은 표지의 고정 크기 대신 실제 미리보기와 설명을 넓게 전시한다. */
+.archive-portfolio-page .studio-gallery-stage[data-featured="true"] .studio-gallery-canvas-wrap { height: auto; }
+.studio-gallery-stage[data-featured="true"] .studio-gallery-caption { position: static; justify-content: flex-end; padding: 20px 28px 0; }
+.studio-gallery-stage[data-featured="true"] .studio-compact-gallery { height: auto; align-items: stretch; padding: 16px 28px 28px; gap: 28px; }
+.studio-gallery-stage[data-featured="true"] .studio-compact-card { flex: 1 1 0; width: auto; min-width: 0; gap: 18px; transform: none; padding: 0; text-align: left; }
+.studio-gallery-stage[data-featured="true"] .studio-compact-card-image { aspect-ratio: 16 / 10; max-height: none; border-radius: 12px; background: #282d42; box-shadow: 0 12px 28px #10132440; }
+.studio-gallery-stage[data-featured="true"] .studio-compact-card-image .portfolio-image-sequence > img { transition: transform .5s cubic-bezier(.16,1,.3,1), opacity .32s ease; }
+.studio-gallery-stage[data-featured="true"] .studio-compact-card:hover .portfolio-image-sequence > img { transform: scale(1.025); }
+.studio-compact-card-info { flex: 1; display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.studio-gallery-stage[data-featured="true"] .studio-compact-card-title { text-align: left; font-size: clamp(18px, 2vw, 24px); line-height: 1.35; letter-spacing: -.025em; }
+.studio-compact-card-description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: #c4c8da; font-size: 14px; line-height: 1.65; word-break: keep-all; }
+.studio-compact-card-meta { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: auto; padding-top: 12px; border-top: 1px solid #60657b66; color: #c4c8da; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.studio-compact-card-link { flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; color: #e0e5ff; font-size: 13px; font-weight: 650; }
+.studio-compact-card-link svg { width: 16px; height: 16px; transition: transform .25s cubic-bezier(.16,1,.3,1); }
+.studio-compact-card:hover .studio-compact-card-link svg { transform: translate(2px, -2px); }
+.studio-gallery-stage[data-featured="true"] .studio-gallery-toolbar { display: none; }
+.studio-gallery-stage[data-count="1"] .studio-compact-card { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); align-items: center; gap: clamp(24px, 4vw, 48px); }
+.studio-gallery-stage[data-count="1"] .studio-compact-card-title { font-size: clamp(24px, 3.2vw, 36px); }
+.studio-gallery-stage[data-count="1"] .studio-compact-card-description { -webkit-line-clamp: 5; line-height: 1.8; }
+.studio-gallery-stage[data-count="1"] .studio-compact-card-info { gap: 14px; }
+.studio-gallery-stage[data-count="1"] .studio-compact-card-meta { padding-top: 22px; margin-top: 10px; flex-direction: column; align-items: flex-start; }
+@media (max-width: 767px) {
+  .studio-gallery-stage[data-featured="true"] .studio-gallery-caption { display: none; }
+  .studio-gallery-stage[data-featured="true"] .studio-compact-gallery { padding: 16px; gap: 16px; }
+  .studio-gallery-stage[data-count="1"] .studio-compact-card { display: flex; flex-direction: column; align-items: stretch; gap: 18px; }
+  .studio-gallery-stage[data-count="1"] .studio-compact-card-meta { flex-direction: row; align-items: center; padding-top: 12px; }
+  .studio-gallery-stage[data-count="2"] .studio-compact-gallery { justify-content: flex-start; padding-inline: 16px; }
+  .studio-gallery-stage[data-count="2"] .studio-compact-card { flex: 0 0 90%; min-width: 0; scroll-snap-align: start; scroll-margin-inline-start: 16px; }
+  .studio-gallery-stage[data-count="2"] .studio-gallery-toolbar { display: flex; }
+  .studio-gallery-stage[data-count="2"] .studio-gallery-current { align-items: flex-end; }
+  .studio-gallery-stage[data-count="2"] .studio-gallery-current strong, .studio-gallery-stage[data-count="2"] .studio-gallery-open { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio-gallery-stage[data-featured="true"] .studio-compact-card-image .portfolio-image-sequence > img, .studio-compact-card-link svg { transition: none; transform: none !important; }
 }

@@ -1,9 +1,13 @@
 import { db } from "@/app/lib/db";
 import { portfolioProjects, type PortfolioProject } from "../projects";
 import type { PortfolioProjectRecord } from "@prisma/client";
-import type { PortfolioInput } from "./projectInput";
+import { PortfolioValidationError, type PortfolioInput } from "./projectInput";
+import { CLOUDFLARE_IMAGE_DELIVERY_BASE } from "@/app/hooks/useUtil";
+import { unstable_cache } from "next/cache";
+import { PORTFOLIO_CACHE_TAG, PORTFOLIO_PAGE_SIZE, type PortfolioPageData } from "./pagination";
 
 export type ManagedPortfolioProject = PortfolioProject & { isPublished: boolean };
+export type ManagedPortfolioSummary = Pick<ManagedPortfolioProject, "id" | "name" | "description" | "isPublished"> & { poster: string };
 
 function toProject(record: PortfolioProjectRecord): ManagedPortfolioProject {
   return {
@@ -27,14 +31,78 @@ export async function getManagedPortfolioProjects(): Promise<ManagedPortfolioPro
   return [...managed.values()];
 }
 
-/** 공개 전시에는 공개 상태의 프로젝트만 전달한다. */
-export async function getPublicPortfolioProjects(): Promise<PortfolioProject[]> {
-  return (await getManagedPortfolioProjects()).filter((project) => project.isPublished);
+/** 수정 화면에서는 공개 여부와 관계없이 선택한 ID 한 건만 조회한다. 데모의 정적 프로젝트는 저장본이 없을 때만 사용한다. */
+export async function getManagedPortfolioProject(id: string): Promise<ManagedPortfolioProject | null> {
+  const record = await db.portfolioProjectRecord.findUnique({ where: { id } });
+  if (record) return toProject(record);
+  const demo = getDemoProjects().find((project) => project.id === id);
+  return demo ? { ...demo, isPublished: true } : null;
+}
+
+/** 관리 목록에서는 카드 표시용 필드만 조회해 상세 프레임·기능 설명을 수정 진입 전까지 읽지 않는다. */
+export async function getManagedPortfolioSummaries(): Promise<ManagedPortfolioSummary[]> {
+  const persisted = await db.portfolioProjectRecord.findMany({
+    orderBy: { createdAt: "desc" },
+    select: { id: true, name: true, description: true, poster: true, isPublished: true },
+  });
+  const summaries = new Map<string, ManagedPortfolioSummary>(getDemoProjects().map(({ id, name, description, media }) => [id, { id, name, description, poster: media.poster, isPublished: true }]));
+  for (const record of persisted) summaries.set(record.id, record);
+  return [...summaries.values()];
+}
+
+/** 운영 공개 목록은 공개 레코드만 최신순으로 조회한다. 한 건을 더 조회해 다음 커서 존재 여부를 판단하며, 페이지와 개수를 5분 캐시한다. */
+const getCachedPublicPortfolioPage = unstable_cache(async (cursor: string | null): Promise<PortfolioPageData> => {
+  const where = { isPublished: true };
+  const [records, total] = await Promise.all([
+    db.portfolioProjectRecord.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}), take: PORTFOLIO_PAGE_SIZE + 1 }),
+    db.portfolioProjectRecord.count({ where }),
+  ]);
+  const data = records.slice(0, PORTFOLIO_PAGE_SIZE).map(toProject);
+  return { data, total, nextCursor: records.length > PORTFOLIO_PAGE_SIZE ? data[data.length - 1].id : null };
+}, ["portfolio-page:v1"], { revalidate: 300, tags: [PORTFOLIO_CACHE_TAG] });
+
+/** 공개 첫 페이지 및 다음 커서의 묶음을 반환한다. 로컬 데모에서만 정적 예시와 저장본을 병합한다. */
+export async function getPublicPortfolioPage(cursor: string | null = null): Promise<PortfolioPageData> {
+  if (process.env.NEXT_PUBLIC_DEMO !== "true") return getCachedPublicPortfolioPage(cursor);
+  const projects = (await getManagedPortfolioProjects()).filter((project) => project.isPublished);
+  const start = cursor ? projects.findIndex((project) => project.id === cursor) + 1 : 0;
+  if (cursor && start === 0) return { data: [], total: projects.length, nextCursor: null };
+  const data = projects.slice(start, start + PORTFOLIO_PAGE_SIZE);
+  return { data, total: projects.length, nextCursor: start + data.length < projects.length ? data[data.length - 1].id : null };
+}
+
+/** 아직 불러오지 않은 프로젝트의 상세 URL로 직접 접근했을 때 공개 상태인 한 건만 조회한다. */
+const getCachedPublicPortfolioProject = unstable_cache(async (id: string): Promise<PortfolioProject | null> => {
+  const record = await db.portfolioProjectRecord.findUnique({ where: { id } });
+  return record?.isPublished ? toProject(record) : null;
+}, ["portfolio-detail:v1"], { revalidate: 300, tags: [PORTFOLIO_CACHE_TAG] });
+
+export async function getPublicPortfolioProject(id: string): Promise<PortfolioProject | null> {
+  if (process.env.NEXT_PUBLIC_DEMO !== "true") return getCachedPublicPortfolioProject(id);
+  return (await getManagedPortfolioProjects()).find((project) => project.id === id && project.isPublished) ?? null;
+}
+
+/** 공급받은 대표·상세 이미지 주소를 한 프로젝트 안에서 보관한다. 운영 신규 이미지는 Cloudflare 저장소에서만 받는다. 기존 주소는 수정 시 그대로 유지할 수 있다. */
+function validateHostedMedia(input: PortfolioInput, existing: PortfolioProjectRecord | null) {
+  if (process.env.NEXT_PUBLIC_DEMO === "true") return;
+  const retained = new Set(existing ? [existing.poster, ...existing.frames.flatMap((frame) => [frame.src, frame.galleryPoster])] : []);
+  const addresses = [input.media.poster, ...input.media.frames.flatMap((frame) => [frame.src, ...(frame.galleryPoster ? [frame.galleryPoster] : [])])];
+  const prefix = `${CLOUDFLARE_IMAGE_DELIVERY_BASE}/`;
+  for (const address of addresses) {
+    if (retained.has(address)) continue;
+    if (!address.startsWith(prefix) || !/^[a-f0-9-]{36}\/public$/i.test(address.slice(prefix.length))) {
+      throw new PortfolioValidationError("포트폴리오 이미지는 파일로 업로드해주세요.");
+    }
+  }
 }
 
 /** 검증된 폼을 저장한다. 존재하지 않는 임의 수정 ID는 생성하지 않는다. */
 export async function savePortfolioProject(id: string, input: PortfolioInput, editing: boolean) {
-  if (editing && !getDemoProjects().some((project) => project.id === id) && !(await db.portfolioProjectRecord.findUnique({ where: { id }, select: { id: true } }))) return null;
+  const demoProject = editing && getDemoProjects().some((project) => project.id === id);
+  const existing = editing && !demoProject ? await db.portfolioProjectRecord.findUnique({ where: { id } }) : null;
+  if (editing && !demoProject && !existing) return null;
+  validateHostedMedia(input, existing);
   const data = { name: input.name, kind: input.kind, description: input.description, stack: input.stack, href: input.href, poster: input.media.poster, video: input.media.video ?? null, frames: input.media.frames, highlights: input.highlights, isPublished: input.isPublished };
   const saved = editing
     ? await db.portfolioProjectRecord.upsert({ where: { id }, create: { id, ...data }, update: data })

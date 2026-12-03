@@ -1,16 +1,9 @@
 import { cache } from "react";
 import { QueryCache, QueryClient } from "@tanstack/query-core";
 
-const queryCache = new QueryCache({
-  onError: (error) => {
-    console.error("쿼리 에러 발생:", (error as Error).message);
-  },
-});
-
-const getQueryClient = cache(
-  () =>
-    new QueryClient({
-      queryCache,
+function createQueryClient() {
+  return new QueryClient({
+      queryCache: new QueryCache({ onError: (error) => console.error("쿼리 에러 발생:", (error as Error).message) }),
       // mutationCache,
       defaultOptions: {
         queries: {
@@ -23,6 +16,14 @@ const getQueryClient = cache(
           //throwOnError: true,
         },
       },
-    })
-);
-export default getQueryClient;
+    });
+}
+
+const getServerQueryClient = cache(createQueryClient);
+let browserQueryClient: QueryClient | undefined;
+
+/** 서버는 요청마다 캐시를 분리하고 브라우저는 탭 이동과 재렌더링 중 같은 QueryClient를 재사용한다. */
+export default function getQueryClient() {
+  if (typeof window === "undefined") return getServerQueryClient();
+  return browserQueryClient ??= createQueryClient();
+}

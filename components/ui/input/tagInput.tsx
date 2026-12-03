@@ -25,6 +25,7 @@ export default function TagInput({ callback, tags, className, label = "태그", 
   const id = useId();
   const [input, setInput] = useState("");
   const [isComposing, setIsComposing] = useState(false);
+  const composingRef = useRef(false);
   const reduceMotion = useReducedMotion();
   const deferredInput = useDeferredValue(input);
   const limitReached = maxTags !== undefined && tags.length >= maxTags;
@@ -40,6 +41,16 @@ export default function TagInput({ callback, tags, className, label = "태그", 
     if (next.length !== tags.length) callback?.(next);
     setInput("");
   }, [tags, callback, maxTags, maxTagLength]);
+
+  /** 키보드 종류에 관계없이 구분자까지 입력된 값을 태그로 확정하고 마지막 미완성 부분만 남긴다. */
+  function processInput(value: string) {
+    const separator = splitOnSpace ? /[\s,，、]+/ : /[,，、]+/;
+    if (!separator.test(value)) { setInput(value); return; }
+    const parts = value.split(separator);
+    const tail = parts.pop() ?? "";
+    commitTags(parts);
+    setInput(tail);
+  }
 
   const removeTag = (index: number) => callback?.(tags.filter((_, i) => i !== index));
   const { data: tagData, isLoading } = useQuery<QueryResponse<{ body: string }[]>>({
@@ -65,29 +76,21 @@ export default function TagInput({ callback, tags, className, label = "태그", 
       <div className="archive-tag-entry">
         <input
           ref={inputRef} id={id} aria-label={label} value={input} disabled={limitReached} maxLength={maxTagLength}
-          onChange={(event) => {
-            const value = event.target.value;
-            // 모바일 키보드는 Space keydown 없이 입력값만 바꾸는 경우도 처리한다.
-            if (splitOnSpace && !isComposing && /[\s,]/.test(value)) {
-              const parts = value.split(/[\s,]+/);
-              const tail = parts.pop() ?? "";
-              commitTags(parts); setInput(tail);
-            } else setInput(value);
-          }}
-          onCompositionStart={() => setIsComposing(true)}
-          onCompositionEnd={(event) => { setIsComposing(false); setInput(event.currentTarget.value); }}
-          onBlur={() => { if (splitOnSpace && input.trim() && !isComposing) commitTags([input]); }}
+          onChange={(event) => { if (composingRef.current) setInput(event.target.value); else processInput(event.target.value); }}
+          onCompositionStart={() => { composingRef.current = true; setIsComposing(true); }}
+          onCompositionEnd={(event) => { composingRef.current = false; setIsComposing(false); processInput(event.currentTarget.value); }}
+          onBlur={() => { if (splitOnSpace && input.trim() && !composingRef.current) commitTags([input]); }}
           onPaste={(event) => {
             if (!splitOnSpace) return;
             const value = event.clipboardData.getData("text");
-            if (!/[\s,]/.test(value)) return;
-            event.preventDefault(); commitTags((input + value).split(/[\s,]+/));
+            if (!/[\s,，、]/.test(value)) return;
+            event.preventDefault(); commitTags((input + value).split(/[\s,，、]+/));
           }}
           onKeyDown={(event) => {
-            if (isComposing || event.nativeEvent.isComposing || event.keyCode === 229) return;
+            if (composingRef.current || event.nativeEvent.isComposing || event.keyCode === 229) return;
             if (event.key === "Backspace" && !input && tags.length) { removeTag(tags.length - 1); event.preventDefault(); }
-            else if (event.key === "Enter" || event.key === "," || (splitOnSpace && event.key === " ")) {
-              event.preventDefault(); commitTags([input]);
+            else if (event.key === "Enter" || [",", "，", "、"].includes(event.key) || (splitOnSpace && event.key === " ")) {
+              event.preventDefault(); commitTags([event.currentTarget.value]);
             }
           }}
           placeholder={limitReached ? "최대 개수 입력됨" : placeholder}

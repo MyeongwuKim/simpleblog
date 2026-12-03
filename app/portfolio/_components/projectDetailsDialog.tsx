@@ -4,8 +4,9 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import PortfolioAuthorLink from "./portfolioAuthorLink";
 import { motion, useReducedMotion } from "framer-motion";
-import { FiArrowUpRight, FiChevronDown, FiX } from "react-icons/fi";
+import { FiArrowUpRight, FiChevronDown, FiEdit2, FiX } from "react-icons/fi";
 import type { PortfolioProject } from "../projects";
 
 // 실제 체험 컴포넌트는 상세 모달에서 체험 영역을 펼칠 때만 로딩한다.
@@ -17,10 +18,11 @@ interface ProjectDetailsDialogProps {
   project: PortfolioProject;
   onClose: () => void;
   initialFrame?: number;
+  canEdit?: boolean;
 }
 
 /** 선택한 프로젝트의 캡처, 개요 및 구현 내용을 같은 페이지의 모달에서 제공한다. Escape와 배경 클릭으로 닫을 수 있다. */
-export default function ProjectDetailsDialog({ project, onClose, initialFrame = 0 }: ProjectDetailsDialogProps) {
+export default function ProjectDetailsDialog({ project, onClose, initialFrame = 0, canEdit = false }: ProjectDetailsDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const headingId = useId();
@@ -66,7 +68,10 @@ export default function ProjectDetailsDialog({ project, onClose, initialFrame = 
       >
         <header className="portfolio-detail-top">
           <span>{project.kind === "web" ? "웹 프로젝트" : "모바일 프로젝트"}</span>
-          <button ref={closeRef} className="portfolio-modal-close" type="button" aria-label="프로젝트 상세 닫기" onClick={onClose}><FiX aria-hidden="true" /></button>
+          <div className="portfolio-detail-actions">
+            {canEdit && <PortfolioAuthorLink href={`/portfolio/manage/${project.id}?from=detail`} eager><FiEdit2 aria-hidden="true" /> 프로젝트 수정</PortfolioAuthorLink>}
+            <button ref={closeRef} className="portfolio-modal-close" type="button" aria-label="프로젝트 상세 닫기" onClick={onClose}><FiX aria-hidden="true" /></button>
+          </div>
         </header>
         <div className="portfolio-detail-content">
           <div className="portfolio-detail-intro">
@@ -92,8 +97,8 @@ export default function ProjectDetailsDialog({ project, onClose, initialFrame = 
               <p>{project.description}</p>
               {project.stack.length > 0 && <><h3>기술 스택</h3>
                 <ul className="portfolio-detail-stack" aria-label="기술 스택">{project.stack.map((technology) => <li key={technology}>{technology}</li>)}</ul></>}
-              {project.href && <Link className="portfolio-detail-visit" href={project.href} onClick={onClose}>서비스 보기 <FiArrowUpRight aria-hidden="true" /></Link>}
-              {project.id === "simpleblog" && <Link className="portfolio-detail-related" href="/collections" onClick={onClose}>관련 개발 기록 <FiArrowUpRight aria-hidden="true" /></Link>}
+              {project.href && <Link className="portfolio-detail-visit" href={project.href}>서비스 보기 <FiArrowUpRight aria-hidden="true" /></Link>}
+              {project.id === "simpleblog" && <Link className="portfolio-detail-related" href="/collections">관련 개발 기록 <FiArrowUpRight aria-hidden="true" /></Link>}
             </div>
           </div>
           {project.highlights.length > 0 && <section className="portfolio-case-study" aria-labelledby={`${headingId}-features`}>

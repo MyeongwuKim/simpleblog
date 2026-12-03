@@ -43,6 +43,9 @@ export interface FolderProps {
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** When provided, activating the folder opens its destination instead of toggling the preview. */
+  onFolderClick?: () => void;
+  folderAriaLabel?: string;
   onItemClick?: (item: FolderEntry, index: number) => void;
   onItemDrop?: (item: FolderEntry, index: number, inside: boolean) => void;
   draggable?: boolean;
@@ -1077,6 +1080,8 @@ const Folder = ({
   open,
   defaultOpen = false,
   onOpenChange,
+  onFolderClick,
+  folderAriaLabel,
   onItemClick,
   onItemDrop,
   draggable = true,
@@ -2148,16 +2153,20 @@ const Folder = ({
     >
       <div
         className="folder-stage"
-        role="button"
+        role={onFolderClick ? 'link' : 'button'}
         tabIndex={0}
-        aria-expanded={isOpen}
-        aria-label={label ? `${label} 컬렉션 폴더` : '컬렉션 폴더'}
-        onClick={event => toggle((event.nativeEvent as PointerEvent).pointerType === 'touch' || event.detail === 0 || window.matchMedia('(hover: none)').matches)}
+        aria-expanded={onFolderClick ? undefined : isOpen}
+        aria-label={folderAriaLabel ?? (label ? `${label} 컬렉션 폴더` : '컬렉션 폴더')}
+        onClick={event => {
+          if (onFolderClick) onFolderClick();
+          else toggle((event.nativeEvent as PointerEvent).pointerType === 'touch' || event.detail === 0 || window.matchMedia('(hover: none)').matches);
+        }}
         onKeyDown={event => {
           if (event.target !== event.currentTarget) return;
           if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
-            toggle(true);
+            if (onFolderClick) onFolderClick();
+            else toggle(true);
           }
         }}
       >

@@ -20,7 +20,14 @@ export default function PostSide({ content }: { content: string }) {
     const updateActive = () => {
       const offset = 120;
       const current = nodes.filter((node) => node.getBoundingClientRect().top <= offset).at(-1);
-      setActiveId(current?.id ?? null);
+      const bodyRect = body.getBoundingClientRect();
+      const last = nodes.at(-1);
+      const scrollingElement = document.scrollingElement ?? document.documentElement;
+      const maxScroll = scrollingElement.scrollHeight - window.innerHeight;
+      const atPageEnd = maxScroll > 0 && window.scrollY >= maxScroll - 2;
+      // 마지막 제목이 상단 기준선까지 올라갈 여백이 없어도 본문 끝을 읽으면 마지막 목차를 활성화한다.
+      const atArticleEnd = bodyRect.bottom <= window.innerHeight + 2 && (bodyRect.top <= offset || atPageEnd);
+      setActiveId(atArticleEnd && last ? last.id : current?.id ?? null);
     };
     const refresh = () => {
       nodes = Array.from(body.querySelectorAll<HTMLElement>("h1[id],h2[id],h3[id],h4[id],h5[id],h6[id]"));

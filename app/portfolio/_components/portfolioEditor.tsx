@@ -6,30 +6,32 @@ import TagInput from "@/components/ui/input/tagInput";
 import InputField from "@/components/ui/input/inputField";
 import { TextAreaField } from "@/components/ui/input/textAreaField";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
+import { PORTFOLIO_QUERY_KEY } from "../_lib/pagination";
 import { FiPlus, FiTrash2, FiUpload } from "react-icons/fi";
 import type { ManagedPortfolioProject } from "../_lib/projectRepository";
 import { MAX_PORTFOLIO_FRAMES, MAX_PORTFOLIO_HIGHLIGHTS, parsePortfolioInput, type PortfolioInput } from "../_lib/projectInput";
-import { uploadPortfolioImage } from "../_lib/uploadPortfolioImage";
-import PortfolioImageField, { type PortfolioImageDraft } from "./portfolioImageField";
-
-type ScreenDraft = PortfolioImageDraft & { label: string; galleryPoster?: string };
+import type { PortfolioImageDraft, PortfolioScreenDraft } from "../_lib/portfolioMediaDraft";
+import PortfolioImageField from "./portfolioImageField";
 
 /** 입력값은 폼에서 관리하고 파일 업로드와 데이터 저장은 등록·수정 버튼을 눌렀을 때 실행한다. */
-export default function PortfolioEditor({ project }: { project?: ManagedPortfolioProject }) {
+export default function PortfolioEditor({ project, returnToDetail = false }: { project?: ManagedPortfolioProject; returnToDetail?: boolean }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const returnUrl = project && returnToDetail && project.isPublished ? `/portfolio?project=${project.id}` : "/portfolio/manage";
   const [name, setName] = useState(project?.name ?? "");
   const [kind, setKind] = useState<"web" | "mobile">(project?.kind ?? "web");
   const [description, setDescription] = useState(project?.description ?? "");
   const [stack, setStack] = useState(project?.stack ?? []);
   const [href, setHref] = useState(project?.href ?? "");
   const [poster, setPoster] = useState<PortfolioImageDraft>({ url: project?.media.poster ?? "" });
-  const [frames, setFrames] = useState<ScreenDraft[]>(project?.media.frames.map((frame) => ({ label: frame.label, url: frame.src, galleryPoster: frame.galleryPoster })) ?? []);
+  const [frames, setFrames] = useState<PortfolioScreenDraft[]>(project?.media.frames.map((frame) => ({ label: frame.label, url: frame.src, galleryPoster: frame.galleryPoster })) ?? []);
   const [highlights, setHighlights] = useState(project?.highlights ?? []);
   const [isPublished, setPublished] = useState(project?.isPublished ?? true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  function buildInput(cover: string, screens: ScreenDraft[]): PortfolioInput {
+  function buildInput(cover: string, screens: PortfolioScreenDraft[]): PortfolioInput {
     return { name, kind, description, stack, href, isPublished,
       media: { poster: cover, video: project?.media.video, frames: screens.map(({ label, url, galleryPoster }) => ({ label, src: url, galleryPoster })) }, highlights };
   }
@@ -45,7 +47,7 @@ export default function PortfolioEditor({ project }: { project?: ManagedPortfoli
     setFrames((previous) => [...previous, ...valid.slice(0, Math.max(0, MAX_PORTFOLIO_FRAMES - previous.length)).map((file, index) => ({ label: `화면 ${previous.length + index + 1}`, url: "", file }))]);
   }
 
-  /** 모든 입력을 먼저 검증한 뒤 새 파일만 업로드한다. 저장 실패 시 이미 받은 주소는 폼에 유지하여 재시도할 수 있다. */
+  /** 모든 입력을 먼저 검증한 뒤 새 파일만 제한된 병렬 업로드로 처리한다. 저장 실패 시 이미 받은 주소는 폼에 유지하여 재시도할 수 있다. */
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -54,20 +56,17 @@ export default function PortfolioEditor({ project }: { project?: ManagedPortfoli
     try {
       const mock = "/portfolio/simpleblog/posts.webp";
       parsePortfolioInput(buildInput(poster.file ? mock : poster.url, frames.map((frame) => frame.file ? { ...frame, url: mock } : frame)), process.env.NEXT_PUBLIC_DEMO === "true");
-      let cover = poster.url;
-      if (poster.file) { cover = await uploadPortfolioImage(poster.file); setPoster({ url: cover }); }
-      let screens = [...frames];
-      for (let index = 0; index < screens.length; index++) {
-        const frame = screens[index];
-        if (!frame.file) continue;
-        const url = await uploadPortfolioImage(frame.file);
-        screens = screens.map((item, i) => i === index ? { label: item.label, url } : item);
-        setFrames(screens);
+      let uploaded = { poster, frames };
+      // 이미지를 변경한 경우에만 압축·업로드 모듈을 불러온다. 제목이나 소개만 수정하면 기존 주소를 그대로 저장한다.
+      if (poster.file || frames.some((frame) => frame.file)) {
+        const { uploadPortfolioDrafts } = await import("../_lib/portfolioMediaDraft");
+        uploaded = await uploadPortfolioDrafts(uploaded, (next) => { setPoster(next.poster); setFrames(next.frames); });
       }
-      const response = await fetch("/api/portfolio", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...(project && { id: project.id }), project: buildInput(cover, screens) }) });
+      const response = await fetch("/api/portfolio", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...(project && { id: project.id }), project: buildInput(uploaded.poster.url, uploaded.frames) }) });
       const result: { ok?: boolean; error?: string } = await response.json();
       if (!response.ok || !result.ok) throw new Error(result.error || "프로젝트 저장에 실패했습니다.");
-      router.push("/portfolio/manage"); router.refresh();
+      queryClient.removeQueries({ queryKey: PORTFOLIO_QUERY_KEY, exact: true });
+      router.push(isPublished ? returnUrl : "/portfolio/manage"); router.refresh();
     } catch (err) { setError(err instanceof Error ? err.message : "저장에 실패했습니다."); }
     finally { setBusy(false); }
   }
@@ -102,6 +101,6 @@ export default function PortfolioEditor({ project }: { project?: ManagedPortfoli
       <section className="archive-settings-card portfolio-editor-publish"><label><input className="archive-switch" type="checkbox" role="switch" checked={isPublished} onChange={(e) => setPublished(e.target.checked)} /> 포트폴리오에 공개</label><p>해제하면 관리 화면에만 표시됩니다.</p></section>
     </fieldset>
     {error && <p role="alert" className="portfolio-editor-error">{error}</p>}
-    <div className="portfolio-editor-actions"><Link className="archive-settings-secondary" href="/portfolio/manage" aria-disabled={busy} onClick={(e) => { if (busy) e.preventDefault(); }}>취소</Link><button className="archive-start-reading" type="submit" disabled={busy}>{busy ? "저장 중…" : project ? "수정 저장" : "프로젝트 등록"}</button></div>
+    <div className="portfolio-editor-actions"><Link className="archive-settings-secondary" href={returnUrl} aria-disabled={busy} onClick={(e) => { if (busy) e.preventDefault(); }}>취소</Link><button className="archive-start-reading" type="submit" disabled={busy}>{busy ? "저장 중…" : project ? "수정 저장" : "프로젝트 등록"}</button></div>
   </form>;
 }

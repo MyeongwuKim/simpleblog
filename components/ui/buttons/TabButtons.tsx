@@ -1,8 +1,8 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import Link from "next/link";
-import type { CSSProperties } from "react";
+import Link, { useLinkStatus } from "next/link";
+import type { ComponentProps, CSSProperties } from "react";
 import PillNav from "@/components/ui/vendor/react-bits/PillNav";
 
 const tabList = [
@@ -11,6 +11,16 @@ const tabList = [
   { label: "포트폴리오", href: "/portfolio" },
   { label: "방명록", href: "/comments" },
 ];
+
+/** Next.js가 클릭한 링크의 응답을 기다리는 동안 현재 페이지와 별개로 진행 상태를 표시한다. */
+function TabPendingIndicator() {
+  const { pending } = useLinkStatus();
+  return pending ? <span className="studio-nav-pending" role="status" aria-label="페이지 이동 중" aria-busy="true" /> : null;
+}
+
+function TabLink({ children, ...props }: ComponentProps<typeof Link>) {
+  return <Link {...props} prefetch={true}>{children}<TabPendingIndicator /></Link>;
+}
 
 /** 현재 주소에 대응하는 메뉴에 활성 영역을 표시한다. 호버로 활성 영역이 이동하지 않고, 실제 Next.js 링크 이동에 맞춰 애니메이션한다. */
 export default function CustomTabs() {
@@ -21,7 +31,7 @@ export default function CustomTabs() {
 
   return <PillNav
     items={tabList}
-    linkComponent={Link}
+    linkComponent={TabLink}
     activeHref={activeHref ?? ""}
     theme="light"
     layout="joined"

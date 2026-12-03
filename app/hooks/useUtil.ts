@@ -59,9 +59,11 @@ export const timeStamp = () => {
   return timeStamp;
 };
 
-/**클라우드플레어 이미지 주소(이미지 아이디, 형식 필요)*/
+export const CLOUDFLARE_IMAGE_DELIVERY_BASE = "https://imagedelivery.net/0VaIqAONZ2vq2gejAGX7Sw";
+
+/** Cloudflare 이미지 ID와 표시 형식을 실제 이미지 주소로 변환한다. 데모 파일 주소는 그대로 사용한다. */
 export const getDeliveryDomain = (fileId: string, type: "public" | "avatar" | "thumbnail") => {
-  return process.env.NEXT_PUBLIC_DEMO ? fileId : `https://imagedelivery.net/0VaIqAONZ2vq2gejAGX7Sw/${fileId}/${type}`;
+  return process.env.NEXT_PUBLIC_DEMO === "true" ? fileId : `${CLOUDFLARE_IMAGE_DELIVERY_BASE}/${fileId}/${type}`;
 };
 
 export const getFormatImagesId = (content: string): string[] => {

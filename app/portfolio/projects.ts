@@ -48,20 +48,11 @@ function galleryCover(project: PortfolioProject) {
   return project.media.frames.find((frame) => frame.src === project.media.poster)?.galleryPoster ?? project.media.poster;
 }
 
-/** 단일 프로젝트는 대표 표지와 기능별 화면, 여러 프로젝트는 각각의 대표 표지를 전시한다. */
+/** 프로젝트 개수와 관계없이 하나의 프로젝트에는 대표 표지 카드 하나만 만든다. 상세 화면은 카드 내부의 프리뷰로 사용한다. */
 export function getPortfolioGalleryEntries(projects: PortfolioProject[]): PortfolioGalleryEntry[] {
-  const coverEntry = (project: PortfolioProject): PortfolioGalleryEntry => ({
+  return projects.map((project) => ({
     project, frameIndex: -1, image: galleryCover(project), text: project.name, alt: `${project.name} 대표 화면`,
-  });
-  if (projects.length === 1 && projects[0].media.frames.length > 1) {
-    const project = projects[0];
-    const frames = project.media.frames.map((frame, frameIndex) => ({
-      project, frameIndex, image: frame.galleryPoster ?? frame.src, text: frame.label,
-      alt: `${project.name} ${frame.label} 예시 화면`,
-    }));
-    return project.media.frames.some((frame) => frame.src === project.media.poster) ? frames : [coverEntry(project), ...frames];
-  }
-  return projects.map(coverEntry);
+  }));
 }
 
 /** 대표 표지부터 순서대로 전환하며 동일한 주소는 한 번만 보여준다. */

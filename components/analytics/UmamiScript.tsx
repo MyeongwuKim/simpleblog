@@ -2,36 +2,15 @@
 
 import Script from "next/script";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import useBlogSession from "@/app/hooks/useBlogSession";
 
 export default function UmamiScript() {
   const pathname = usePathname();
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-
-  useEffect(() => {
-    let mounted = true;
-    (async () => {
-      try {
-        const response = await fetch("/api/auth/session");
-        const data = await response.json();
-        if (mounted) {
-          setIsLoggedIn(!!data?.user);
-        }
-      } catch {
-        if (mounted) {
-          setIsLoggedIn(false);
-        }
-      }
-    })();
-
-    return () => {
-      mounted = false;
-    };
-  }, []);
+  const { isLoggedIn, isAuthChecking } = useBlogSession();
 
   const isPostPage = pathname.startsWith("/post/");
 
-  if (!isPostPage || isLoggedIn) {
+  if (!isPostPage || isAuthChecking || isLoggedIn) {
     return null;
   }
 

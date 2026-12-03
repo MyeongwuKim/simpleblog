@@ -15,6 +15,15 @@ test("새 대표 이미지는 기존 기능별 갤러리 이미지보다 먼저 
   expect(getPortfolioGalleryEntries([original, project])[1].image).toBe("/new-cover.webp");
 });
 
+test("상세 이미지 개수와 무관하게 프로젝트 하나당 갤러리 카드 하나만 만든다", () => {
+  const project = portfolioProjects[0];
+  expect(getPortfolioGalleryEntries([])).toEqual([]);
+  expect(getPortfolioGalleryEntries([project])).toEqual([expect.objectContaining({ project, text: project.name, frameIndex: -1 })]);
+  const second = { ...project, id: "another", name: "다른 프로젝트" };
+  expect(getPortfolioGalleryEntries([project, second]).map((entry) => entry.project.id)).toEqual([project.id, second.id]);
+  expect(getProjectPreviewImages(project, true)).toHaveLength(3);
+});
+
 test("활성화된 동안 이미지가 전환되고 종료하면 표지로 돌아간다", () => {
   jest.useFakeTimers();
   try {

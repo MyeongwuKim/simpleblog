@@ -1,19 +1,20 @@
 import AdminWorkspace from "@/components/layout/adminWorkspace";
-import { getManagedPortfolioProjects } from "../_lib/projectRepository";
+import { getManagedPortfolioSummaries } from "../_lib/projectRepository";
 import Link from "next/link";
-import Image from "next/image";
+import PortfolioThumbnail from "../_components/portfolioThumbnail";
+import PortfolioAuthorLink from "../_components/portfolioAuthorLink";
 import { FiArrowUpRight, FiPlus, FiEdit2 } from "react-icons/fi";
 
 /** 등록된 포트폴리오와 공개 상태를 표시하고 기존 프로젝트 수정·새 프로젝트 등록으로 이동시킨다. */
 export default async function PortfolioManagePage() {
-  const projects = await getManagedPortfolioProjects();
+  const projects = await getManagedPortfolioSummaries();
   return <AdminWorkspace active="portfolio">
-    <div className="portfolio-manager-toolbar"><span>{projects.length}개의 프로젝트</span><Link className="archive-start-reading" href="/portfolio/manage/new"><FiPlus aria-hidden="true" /> 프로젝트 등록</Link></div>
+    <div className="portfolio-manager-toolbar"><span>{projects.length}개의 프로젝트</span><PortfolioAuthorLink className="archive-start-reading" href="/portfolio/manage/new" eager><FiPlus aria-hidden="true" /> 프로젝트 등록</PortfolioAuthorLink></div>
     {!projects.length && <p className="archive-detail-empty">아직 등록한 프로젝트가 없습니다.</p>}
     <div className="portfolio-manager-list">{projects.map((project) => <article className="portfolio-manager-item" key={project.id}>
-      <div className="portfolio-manager-cover"><Image src={project.media.poster} alt="" width={168} height={106} unoptimized /></div>
+      <div className="portfolio-manager-cover"><PortfolioThumbnail src={project.poster} alt="" width={168} height={106} /></div>
       <div className="portfolio-manager-copy"><span className="portfolio-publication" data-published={project.isPublished}>{project.isPublished ? "공개" : "비공개"}</span><h2>{project.name}</h2><p>{project.description}</p></div>
-      <Link className="archive-settings-secondary" href={`/portfolio/manage/${project.id}`} aria-label={`${project.name} 수정`}><FiEdit2 aria-hidden="true" /> 수정</Link>
+      <PortfolioAuthorLink href={`/portfolio/manage/${project.id}`} label={`${project.name} 수정`}><FiEdit2 aria-hidden="true" /> 수정</PortfolioAuthorLink>
     </article>)}</div>
     <Link className="portfolio-manager-view" href="/portfolio">전시 화면 보기 <FiArrowUpRight aria-hidden="true" /></Link>
   </AdminWorkspace>;

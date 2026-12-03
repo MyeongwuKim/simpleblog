@@ -1,12 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
-import Image from "next/image";
-import InputField from "@/components/ui/input/inputField";
 import { FiImage, FiUpload } from "react-icons/fi";
+import PortfolioThumbnail from "./portfolioThumbnail";
+import type { PortfolioImageDraft } from "../_lib/portfolioMediaDraft";
 
-export type PortfolioImageDraft = { url: string; file?: File };
-
-/** 파일은 저장 전까지 브라우저에서 미리보기만 제공한다. 주소를 직접 입력하면 이전 파일 선택을 해제한다. */
+/** 기존 저장 이미지 또는 새로 선택한 파일을 미리 보여준다. 파일 업로드는 프로젝트 저장 시 처리하며 주소는 직접 입력하지 않는다. */
 export default function PortfolioImageField({ label, value, onChange, disabled }: { label: string; value: PortfolioImageDraft; onChange: (value: PortfolioImageDraft) => void; disabled?: boolean }) {
   const [preview, setPreview] = useState("");
   useEffect(() => {
@@ -17,14 +15,26 @@ export default function PortfolioImageField({ label, value, onChange, disabled }
   }, [value.file]);
   const address = preview || value.url;
   const validPreview = /^(https:\/\/[^\s]+|\/portfolio\/[\w./-]+|data:image\/(jpeg|png|webp);base64,|blob:)/.test(address);
+  const hasImage = Boolean(value.file || value.url);
   return <div className="portfolio-editor-image-field">
     <div className="portfolio-editor-image-preview">
-      {validPreview ? <Image src={address} alt={`${label} 미리보기`} width={240} height={150} unoptimized /> : <FiImage aria-hidden="true" />}
+      {validPreview ? <PortfolioThumbnail src={address} alt={`${label} 미리보기`} width={240} height={150} /> : <FiImage aria-hidden="true" />}
     </div>
     <div className="portfolio-editor-image-inputs">
-      <InputField size="sm" type="text" label={`${label} 주소`} labelPinned={value.url.startsWith("data:image/")} value={value.url.startsWith("data:image/") ? "" : value.url} placeholder={value.url.startsWith("data:image/") ? "업로드된 이미지" : "https://…"} onChange={(event) => onChange({ url: event.target.value })} disabled={disabled} />
-      <label className="portfolio-file-label" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); const file = event.dataTransfer.files[0]; if (!disabled && file) onChange({ url: "", file }); }}><FiUpload aria-hidden="true" /> {label} 파일 선택<input type="file" accept="image/jpeg,image/png,image/webp" disabled={disabled} onChange={(event) => { const file = event.target.files?.[0]; if (file) onChange({ url: "", file }); event.target.value = ""; }} /></label>
-      {value.file && <span className="portfolio-file-name">{value.file.name} · 저장 시 업로드</span>}
+      <strong className="portfolio-image-field-title">{label}</strong>
+      <span className="portfolio-file-name">{value.file ? `${value.file.name} · 저장 시 업로드` : value.url ? "등록된 이미지" : "JPG, PNG, WebP 파일을 선택하세요."}</span>
+      <label className="portfolio-file-label" onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
+        event.preventDefault();
+        const file = event.dataTransfer.files[0];
+        if (!disabled && file) onChange({ url: "", file });
+      }}>
+        <FiUpload aria-hidden="true" /> {hasImage ? "이미지 변경" : "파일 선택"}
+        <input type="file" aria-label={`${label} 파일 선택`} accept="image/jpeg,image/png,image/webp" disabled={disabled} onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) onChange({ url: "", file });
+          event.target.value = "";
+        }} />
+      </label>
     </div>
   </div>;
 }

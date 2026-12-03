@@ -1,25 +1,11 @@
 import { db } from "@/app/lib/db";
 import { Comment } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
+import { getCommentsPage } from "@/app/lib/server/commentList";
 
 export const GET = async (req: NextRequest) => {
   try {
-    const cursor = req.nextUrl.searchParams.get("cursor");
-    const commentsData = await db.comment.findMany({
-      take: 12,
-      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}), // ✅ 수정
-      orderBy: {
-        createdAt: "desc",
-      },
-    });
-    return NextResponse.json({
-      ok: true,
-      data: commentsData,
-      nextCursor:
-        commentsData.length > 0
-          ? commentsData[commentsData.length - 1].id
-          : null,
-    });
+    return NextResponse.json(await getCommentsPage(req.nextUrl.searchParams.get("cursor")));
   } catch (e: unknown) {
     if (e instanceof Error) {
       return NextResponse.json(

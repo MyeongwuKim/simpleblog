@@ -13,11 +13,11 @@ beforeEach(() => jest.clearAllMocks());
 
 test("컬렉션 순서대로 최대 세 개의 공개 글 미리보기를 한 번에 조회한다", async () => {
   mockCollections.mockResolvedValue([
-    { id: "a", title: "개발 기록", slug: "dev", thumbnail: null, _count: { posts: 4 }, items: [
+    { id: "a", updatedAt: new Date("2026-12-01T00:00:00.000Z"), title: "개발 기록", slug: "dev", thumbnail: null, _count: { posts: 4 }, items: [
       { postId: "fourth", order: 3 }, { postId: "second", order: 1 },
       { postId: "first", order: 0 }, { postId: "draft", order: 2 },
     ] },
-    { id: "b", title: "빈 컬렉션", slug: "empty", thumbnail: null, _count: { posts: 0 }, items: [] },
+    { id: "b", updatedAt: new Date("2026-12-01T00:00:00.000Z"), title: "빈 컬렉션", slug: "empty", thumbnail: null, _count: { posts: 0 }, items: [] },
   ]);
   mockPosts.mockResolvedValue([
     { id: "second", title: "두 번째", slug: "second", thumbnail: null, images: [{ imageId: "fallback" }] },
@@ -32,6 +32,7 @@ test("컬렉션 순서대로 최대 세 개의 공개 글 미리보기를 한 �
     { id: "second", title: "두 번째", slug: "second", thumbnail: "fallback" },
   ]);
   expect(result.data[0]).not.toHaveProperty("items");
+  expect(result.data[0].updatedAt).toBe("2026-12-01T00:00:00.000Z");
   expect(result.data[1].previewPosts).toEqual([]);
 });
 
