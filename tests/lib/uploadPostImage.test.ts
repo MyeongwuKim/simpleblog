@@ -84,7 +84,7 @@ test("10MB를 초과하면 미리보기나 업로드 요청을 만들지 않는�
   const onPreview = jest.fn();
   const fetchMock = jest.spyOn(globalThis, "fetch");
 
-  await expect(uploadPostImage(file, onPreview)).rejects.toThrow("File is too large");
+  await expect(uploadPostImage(file, onPreview)).rejects.toThrow("이미지는 10MB 이하로 선택해 주세요.");
   expect(onPreview).not.toHaveBeenCalled();
   expect(createObjectURL).not.toHaveBeenCalled();
   expect(fetchMock).not.toHaveBeenCalled();

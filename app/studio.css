@@ -629,3 +629,10 @@
   .archive-input-chip button { min-width: 30px; min-height: 30px; }
 }
 @media (prefers-reduced-motion: reduce) { .archive-input-field, .archive-textarea, .archive-tag-input, .archive-select-trigger, .archive-floating-control, .archive-floating-label, .archive-floating-control::after, .archive-switch, .archive-switch::before { transition: none; } }
+
+/* 포트폴리오 반복 입력은 리스트 끝에서 연속으로 추가한다. */
+.portfolio-editor-add { display: grid; place-items: center; width: 100%; min-height: 44px; margin-top: 16px; border: 1px dashed var(--color-border1); border-radius: 9px; color: var(--color-text5); background: var(--color-background2); cursor: pointer; scroll-margin-bottom: 20px; }
+.portfolio-editor-add svg { width: 21px; height: 21px; }
+.portfolio-editor-add:hover:not(:disabled) { border-color: var(--color-text5); background: var(--archive-paper); }
+.portfolio-editor-add:focus-visible { outline: 2px solid var(--color-text5); outline-offset: 2px; }
+.portfolio-editor-add:disabled { opacity: .45; cursor: not-allowed; }

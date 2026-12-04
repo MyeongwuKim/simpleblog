@@ -1,3 +1,5 @@
+import { feedback } from "@/app/lib/feedback";
+import { apiFailure, apiServerFailure, apiSuccess } from "@/app/lib/server/apiResponse";
 import { db } from "@/app/lib/db";
 import { Prisma } from "@prisma/client";
 import { ObjectId } from "mongodb";
@@ -17,7 +19,7 @@ export const GET = async (
   const isPostMode = mode === "post";
 
   if (!ObjectId.isValid(collectionId)) {
-    return NextResponse.json({ ok: false, data: null });
+    return apiFailure(400, "컬렉션 ID가 올바르지 않습니다.", { data: null });
   }
 
   try {
@@ -31,10 +33,7 @@ export const GET = async (
       },
     });
     if (!collectionData) {
-      return NextResponse.json(
-        { ok: false, data: null, error: "존재하지 않는 컬렉션 입니다." },
-        { status: 200 }
-      );
+      return apiFailure(404, "존재하지 않는 컬렉션입니다.", { data: null });
     }
 
     // 🔥 항상 여기서 정렬
@@ -82,16 +81,7 @@ export const GET = async (
       data: { title: collectionData.title, items: posts },
     });
   } catch (e: unknown) {
-    if (e instanceof Error) {
-      return NextResponse.json(
-        { ok: false, error: e.message },
-        { status: 500 }
-      );
-    }
-    return NextResponse.json(
-      { ok: false, error: "Unknown error" },
-      { status: 500 }
-    );
+    return apiServerFailure("컬렉션을 불러오지 못했습니다.", e);
   }
 };
 
@@ -118,10 +108,7 @@ export const POST = async (
     });
 
     if (!collection) {
-      return NextResponse.json(
-        { ok: false, error: "Collection not found" },
-        { status: 404 }
-      );
+      return apiFailure(404, "존재하지 않는 컬렉션입니다.");
     }
 
     // 2) 업데이트 data 조립
@@ -171,21 +158,11 @@ export const POST = async (
 
     revalidateTag(`collections:${collectionId}`);
 
-    return NextResponse.json({
-      ok: true,
+    return apiSuccess({
       data: updatedCollection,
-    });
+    }, feedback.collectionUpdated);
   } catch (e: unknown) {
-    if (e instanceof Error) {
-      return NextResponse.json(
-        { ok: false, error: e.message },
-        { status: 500 }
-      );
-    }
-    return NextResponse.json(
-      { ok: false, error: "Unknown error" },
-      { status: 500 }
-    );
+    return apiServerFailure("컬렉션을 수정하지 못했습니다.", e);
   }
 };
 
@@ -201,10 +178,7 @@ export const DELETE = async (
     });
 
     if (!collection) {
-      return NextResponse.json(
-        { ok: false, error: "Collection not found" },
-        { status: 404 }
-      );
+      return apiFailure(404, "존재하지 않는 컬렉션입니다.");
     }
     await db.collection.delete({
       where: {
@@ -213,19 +187,9 @@ export const DELETE = async (
     });
     //컬렉션 삭제하고 난뒤 묶여있는 글들을 업데이트함(서버 캐싱중)
     revalidateTag("post");
-    return NextResponse.json({
-      ok: true,
-    });
+    return apiSuccess({
+      }, feedback.collectionDeleted);
   } catch (e: unknown) {
-    if (e instanceof Error) {
-      return NextResponse.json(
-        { ok: false, error: e.message },
-        { status: 500 }
-      );
-    }
-    return NextResponse.json(
-      { ok: false, error: "Unknown error" },
-      { status: 500 }
-    );
+    return apiServerFailure("컬렉션을 삭제하지 못했습니다.", e);
   }
 };

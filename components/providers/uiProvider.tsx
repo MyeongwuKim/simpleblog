@@ -14,7 +14,7 @@ export const UIProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
-      if (event.type === "updated") {
+      if (event.type === "updated" && event.action.type === "error") {
         const error = event.query.state.error;
         if (error) {
           value.openToast(true, (error as Error).message, 3);

@@ -9,7 +9,7 @@ import { FiArrowUpRight, FiPlus, FiEdit2 } from "react-icons/fi";
 export default async function PortfolioManagePage() {
   const projects = await getManagedPortfolioSummaries();
   return <AdminWorkspace active="portfolio">
-    <div className="portfolio-manager-toolbar"><span>{projects.length}개의 프로젝트</span><PortfolioAuthorLink className="archive-start-reading" href="/portfolio/manage/new" eager><FiPlus aria-hidden="true" /> 프로젝트 등록</PortfolioAuthorLink></div>
+    <div className="portfolio-manager-toolbar"><span>{projects.length}개의 프로젝트</span><PortfolioAuthorLink className="archive-start-reading" href="/portfolio/manage/new" eager><FiPlus aria-hidden="true" /> 포트폴리오 등록</PortfolioAuthorLink></div>
     {!projects.length && <p className="archive-detail-empty">아직 등록한 프로젝트가 없습니다.</p>}
     <div className="portfolio-manager-list">{projects.map((project) => <article className="portfolio-manager-item" key={project.id}>
       <div className="portfolio-manager-cover"><PortfolioThumbnail src={project.poster} alt="" width={168} height={106} /></div>

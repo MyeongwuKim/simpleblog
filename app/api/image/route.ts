@@ -1,3 +1,4 @@
+import { apiFailure, apiServerFailure } from "@/app/lib/server/apiResponse";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/app/lib/db";
 
@@ -14,10 +15,7 @@ export const POST = async (req: NextRequest) => {
     };
 
     if (!imageId) {
-      return NextResponse.json(
-        { ok: false, error: "imageId is required" },
-        { status: 400 }
-      );
+      return apiFailure(400, "이미지 ID가 필요합니다.");
     }
     console.log(width);
     console.log(height);
@@ -33,9 +31,6 @@ export const POST = async (req: NextRequest) => {
 
     return NextResponse.json({ ok: true, data: createdImage });
   } catch (e: unknown) {
-    return NextResponse.json(
-      { ok: false, error: e instanceof Error ? e.message : "Unknown error" },
-      { status: 500 }
-    );
+    return apiServerFailure("이미지 정보를 저장하지 못했습니다.", e);
   }
 };

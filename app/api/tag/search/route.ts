@@ -1,3 +1,4 @@
+import { apiServerFailure } from "@/app/lib/server/apiResponse";
 import { db } from "@/app/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -24,15 +25,6 @@ export async function GET(req: NextRequest) {
       data: tags,
     });
   } catch (e: unknown) {
-    if (e instanceof Error) {
-      return NextResponse.json(
-        { ok: false, error: e.message },
-        { status: 500 }
-      );
-    }
-    return NextResponse.json(
-      { ok: false, error: "Unknown error" },
-      { status: 500 }
-    );
+    return apiServerFailure("태그를 검색하지 못했습니다.", e);
   }
 }

@@ -1,3 +1,4 @@
+import { feedback } from "@/app/lib/feedback";
 import type { Collection, Image, Post, Tag } from "@prisma/client";
 import type { FetchFailure, FetchPage, FetchSuccess } from "./types";
 
@@ -62,7 +63,7 @@ export async function fetchPosts(
     return {
       ok: false,
       data: [],
-      error: `API 오류 ${res.status}`,
+      error: (await res.json().catch(() => null))?.error ?? feedback.unexpected,
       nextCursor: cursor,
     };
   }
@@ -85,7 +86,7 @@ export const fetchTempPosts = async (
   const res = await fetch(url);
 
   if (!res.ok) {
-    return { ok: false, data: [], error: `API 오류입니다.` };
+    return { ok: false, data: [], error: (await res.json().catch(() => null))?.error ?? feedback.unexpected };
   }
 
   const jsonData: FetchPage<DraftPostData> | FetchFailure = await res.json();
@@ -124,7 +125,7 @@ export const fetchSiblingPost = async (
   const jsonData: FetchSuccess<SiblingPostsData> | FetchFailure = await res.json();
 
   if (!jsonData.ok) {
-    throw new Error(`API 오류 (${jsonData.error})`);
+    throw new Error(jsonData.error ?? feedback.unexpected);
   }
 
   return jsonData;
@@ -154,7 +155,7 @@ export async function fetchRelatedPosts(
     return {
       ok: false,
       data: [],
-      error: `API 오류 ${res.status}`,
+      error: (await res.json().catch(() => null))?.error ?? feedback.unexpected,
       nextCursor: cursor,
     };
   }

@@ -1,5 +1,5 @@
 import { v4 as uuid } from "uuid";
-import { timeStamp } from "@/app/hooks/useUtil";
+import { getCloudflareImageErrorMessage, timeStamp } from "@/app/hooks/useUtil";
 import type { PostImageData } from "./post";
 import type { FetchFailure, FetchSuccess } from "./types";
 
@@ -31,7 +31,7 @@ async function registerDemoImage(imageId: string) {
  * onPreview에 전달한 임시 URL은 요청이 끝날 때 해제한다. 데모에서는 샘플 이미지 주소만 등록한다.
  */
 export async function uploadPostImage(file: File, onPreview: (url: string) => void): Promise<PostImageData> {
-  if (file.size > MAX_IMAGE_FILE_BYTES) throw new Error("File is too large");
+  if (file.size > MAX_IMAGE_FILE_BYTES) throw new Error("이미지는 10MB 이하로 선택해 주세요.");
 
   const previewUrl = URL.createObjectURL(file);
   try {
@@ -64,7 +64,7 @@ export async function uploadPostImage(file: File, onPreview: (url: string) => vo
     const uploaded: { result?: { id?: string }; errors?: { message?: string }[] } = await cloudflareResponse.json();
     const imageId = uploaded.result?.id;
     if (!cloudflareResponse.ok || !imageId || imageId !== uploadMeta.image.imageId) {
-      throw new Error(uploaded.errors?.[0]?.message ?? "Cloudflare 이미지 업로드에 실패하였습니다.");
+      throw new Error(getCloudflareImageErrorMessage(uploaded.errors?.[0]?.message));
     }
 
     return uploadMeta.image;

@@ -1,3 +1,4 @@
+import { apiFailure, apiServerFailure } from "@/app/lib/server/apiResponse";
 import { db } from "@/app/lib/db";
 import { NextResponse, NextRequest } from "next/server";
 import { ObjectId } from "mongodb";
@@ -13,7 +14,7 @@ export const GET = async (
   const { postId } = await params;
 
   if (!ObjectId.isValid(postId)) {
-    return NextResponse.json({ ok: false, data: null });
+    return apiFailure(400, "글 ID가 올바르지 않습니다.", { data: null });
   }
 
   try {
@@ -25,10 +26,7 @@ export const GET = async (
       },
     });
     if (!postData) {
-      return NextResponse.json(
-        { ok: false, data: null, error: "존재하지 않는 글입니다" },
-        { status: 200 }
-      );
+      return apiFailure(404, "존재하지 않는 글입니다.", { data: null });
     }
     // 이전 글 (더 오래된 글)
     const prevPost = await db.post.findFirst({
@@ -70,15 +68,6 @@ export const GET = async (
       },
     });
   } catch (e: unknown) {
-    if (e instanceof Error) {
-      return NextResponse.json(
-        { ok: false, error: e.message },
-        { status: 500 }
-      );
-    }
-    return NextResponse.json(
-      { ok: false, error: "Unknown error" },
-      { status: 500 }
-    );
+    return apiServerFailure("이전·다음 글을 불러오지 못했습니다.", e);
   }
 };

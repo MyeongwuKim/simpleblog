@@ -1,3 +1,5 @@
+import { feedback } from "@/app/lib/feedback";
+import { apiFailure, apiServerFailure, apiSuccess } from "@/app/lib/server/apiResponse";
 import { db } from "@/app/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 import { Profile } from "@prisma/client";
@@ -19,16 +21,7 @@ export const GET = async () => {
       data: profile,
     });
   } catch (e: unknown) {
-    if (e instanceof Error) {
-      return NextResponse.json(
-        { ok: false, error: e.message },
-        { status: 500 }
-      );
-    }
-    return NextResponse.json(
-      { ok: false, error: "Unknown error" },
-      { status: 500 }
-    );
+    return apiServerFailure("프로필을 불러오지 못했습니다.", e);
   }
 };
 
@@ -82,10 +75,7 @@ export const POST = async (req: NextRequest) => {
         if (content !== undefined) updateData.content = content;
         break;
       default:
-        return NextResponse.json(
-          { ok: false, error: "잘못된 form 값입니다." },
-          { status: 400 }
-        );
+        return apiFailure(400, "입력값이 올바르지 않습니다.");
     }
 
     const updated = await db.profile.update({
@@ -95,17 +85,8 @@ export const POST = async (req: NextRequest) => {
 
     revalidatePath("/profile");
 
-    return NextResponse.json({ ok: true, data: updated });
+    return apiSuccess({ data: updated }, feedback.profileUpdated);
   } catch (e: unknown) {
-    if (e instanceof Error) {
-      return NextResponse.json(
-        { ok: false, error: e.message },
-        { status: 500 }
-      );
-    }
-    return NextResponse.json(
-      { ok: false, error: "Unknown error" },
-      { status: 500 }
-    );
+    return apiServerFailure("프로필을 저장하지 못했습니다.", e);
   }
 };

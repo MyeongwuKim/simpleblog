@@ -1,3 +1,5 @@
+import { feedback } from "@/app/lib/feedback";
+import { apiFailure, apiServerFailure, apiSuccess } from "@/app/lib/server/apiResponse";
 import { unstable_cache } from "next/cache";
 import { NextResponse, NextRequest } from "next/server";
 import { db } from "@/app/lib/db";
@@ -38,16 +40,7 @@ export const GET = async () => {
     const result = await getTagsWithCount();
     return NextResponse.json({ ok: true, data: result });
   } catch (e: unknown) {
-    if (e instanceof Error) {
-      return NextResponse.json(
-        { ok: false, error: e.message },
-        { status: 500 }
-      );
-    }
-    return NextResponse.json(
-      { ok: false, error: "Unknown error" },
-      { status: 500 }
-    );
+    return apiServerFailure("태그를 불러오지 못했습니다.", e);
   }
 };
 
@@ -56,10 +49,7 @@ export const DELETE = async (req: NextRequest) => {
     const id = req.nextUrl.searchParams.get("id");
 
     if (!id) {
-      return NextResponse.json(
-        { ok: false, error: "삭제할 태그 id가 필요합니다." },
-        { status: 400 }
-      );
+      return apiFailure(400, "삭제할 태그 ID가 필요합니다.");
     }
 
     const posts = await db.post.findMany({
@@ -81,23 +71,13 @@ export const DELETE = async (req: NextRequest) => {
       where: { id },
     });
 
-    return NextResponse.json({
-      ok: true,
+    return apiSuccess({
       data: {
         tag: tagData,
         post: updatedPosts,
       },
-    });
+    }, feedback.tagDeleted);
   } catch (e: unknown) {
-    if (e instanceof Error) {
-      return NextResponse.json(
-        { ok: false, error: e.message },
-        { status: 500 }
-      );
-    }
-    return NextResponse.json(
-      { ok: false, error: "Unknown error" },
-      { status: 500 }
-    );
+    return apiServerFailure("태그를 삭제하지 못했습니다.", e);
   }
 };

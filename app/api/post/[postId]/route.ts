@@ -1,3 +1,5 @@
+import { feedback } from "@/app/lib/feedback";
+import { apiFailure, apiServerFailure, apiSuccess } from "@/app/lib/server/apiResponse";
 import { db } from "@/app/lib/db";
 import { getPostDetail } from "@/app/lib/server/postDetail";
 import { getPostImageConnections, UnavailablePostImageError } from "@/app/lib/server/postImages";
@@ -120,27 +122,17 @@ export const GET = async (
   const { postId } = await params;
 
   if (!ObjectId.isValid(postId)) {
-    return NextResponse.json({
-      ok: false,
-      data: null,
-      error: "올바른 형태의 id가 아닙니다.",
-    });
+    return apiFailure(400, "글 ID가 올바르지 않습니다.", { data: null });
   }
 
   try {
     const postData = await getPostDetail(postId);
     if (!postData) {
-      return NextResponse.json(
-        { ok: false, data: null, error: "존재하지 않는 글입니다" },
-        { status: 404 }
-      );
+      return apiFailure(404, "존재하지 않는 글입니다.", { data: null });
     }
     return NextResponse.json({ ok: true, data: postData });
-  } catch {
-    return NextResponse.json(
-      { ok: false, error: "Server error" },
-      { status: 500 }
-    );
+  } catch (e) {
+    return apiServerFailure("글을 불러오지 못했습니다.", e);
   }
 };
 
@@ -150,7 +142,8 @@ export const POST = async (
   { params }: PostRouteContext
 ) => {
   const { postId } = await params;
-  const jsonData = await req.json();
+  const jsonData = await req.json().catch(() => null);
+  if (!jsonData || typeof jsonData !== "object" || Array.isArray(jsonData)) return apiFailure(400, "요청 형식이 올바르지 않습니다.");
 
   const {
     content,
@@ -256,23 +249,18 @@ export const POST = async (
       if (collectionId) revalidateTag(`collections:${collectionId}`);
     }
 
-    return NextResponse.json({
-      ok: true,
+    return apiSuccess({
       data: {
         post: result.post,
         tag: result.tags,
         previousCollectionId: result.previousCollectionId,
       },
-    });
+    }, result.post.isTemp ? feedback.draftSaved : createdAt ? feedback.postCreated : feedback.postUpdated);
   } catch (e) {
     if (e instanceof UnavailablePostImageError) {
-      return NextResponse.json({ ok: false, error: e.message }, { status: 409 });
+      return apiFailure(409, e.message);
     }
-    console.error(e);
-    return NextResponse.json(
-      { ok: false, error: "Post update failed" },
-      { status: 500 }
-    );
+    return apiServerFailure("글을 수정하지 못했습니다.", e);
   }
 };
 
@@ -295,7 +283,7 @@ export const DELETE = async (
       }
       const deletedPost = await tx.post.delete({
         where: { id: postId },
-        select: { id: true, tagIds: true },
+        select: { id: true, tagIds: true, isTemp: true },
       });
 
       const tags: Tag[] = [];
@@ -321,29 +309,20 @@ export const DELETE = async (
         tags.push(removeTag);
       }
       return {
-        deletedPost: { ...deletedPost, images },
+        deletedPost: { id: deletedPost.id, tagIds: deletedPost.tagIds, images },
+        isTemp: deletedPost.isTemp,
         tags,
       };
     });
     revalidateTag(`posts`);
 
-    return NextResponse.json({
-      ok: true,
+    return apiSuccess({
       data: {
         post: result.deletedPost,
         tag: result.tags,
       },
-    });
+    }, result.isTemp ? feedback.draftDeleted : feedback.postDeleted);
   } catch (e: unknown) {
-    if (e instanceof Error) {
-      return NextResponse.json(
-        { ok: false, error: e.message },
-        { status: 500 }
-      );
-    }
-    return NextResponse.json(
-      { ok: false, error: "Unknown error" },
-      { status: 500 }
-    );
+    return apiServerFailure("글을 삭제하지 못했습니다.", e);
   }
 };

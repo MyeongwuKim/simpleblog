@@ -1,3 +1,6 @@
+import { useUI } from "@/components/providers/uiProvider";
+import { feedback } from "@/app/lib/feedback";
+import { requestMutation } from "@/app/lib/fetchers/mutation";
 import { fetchProfile } from "@/app/lib/fetchers/profile";
 import { Profile } from "@prisma/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -26,6 +29,7 @@ export function useProfileMutate({
   onErrorCallback?: (error: Error) => void;
 }) {
   const qc = useQueryClient();
+  const { openToast } = useUI();
   return useMutation<
     QueryResponse<Profile>,
     Error,
@@ -33,17 +37,13 @@ export function useProfileMutate({
     Ctx
   >({
     mutationFn: async (data) => {
-      const result = await (
-        await fetch(`/api/profile`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(data), // ✅ data 전달
-        })
-      ).json();
-      if (!result.ok) throw new Error(result.error);
-      return result;
+      return requestMutation(`/api/profile`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(data), // ✅ data 전달
+      });
     },
     // ✅ 낙관적 업데이트
     onMutate: async (vars) => {
@@ -88,12 +88,14 @@ export function useProfileMutate({
       return { prev };
     },
     onSuccess: (data) => {
+      openToast(false, data.message ?? feedback.profileUpdated);
       qc.invalidateQueries({ queryKey: ["profile"] });
       if (onSuccessCallback) onSuccessCallback(data);
     },
     onError: (err, _vars, ctx) => {
       if (ctx?.prev) qc.setQueryData(["profile"], ctx.prev);
       if (onErrorCallback) onErrorCallback(err);
+      else openToast(true, err.message);
     },
   });
 }

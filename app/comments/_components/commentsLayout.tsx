@@ -1,4 +1,6 @@
 "use client";
+import { feedback } from "@/app/lib/feedback";
+import { requestMutation } from "@/app/lib/fetchers/mutation";
 
 import {
   InfiniteData,
@@ -42,16 +44,13 @@ export default function CommentsLayout() {
     Omit<CommentData, "id" | "createdAt"> & { token: unknown }
   >({
     mutationFn: async (data) => {
-      const result = await (
-        await fetch("/api/comments", {
-          method: "POST",
-          body: JSON.stringify({ ...data }),
-        })
-      ).json();
-      if (!result.ok) throw new Error(result.error);
-      return result;
+      return requestMutation("/api/comments", {
+        method: "POST",
+        body: JSON.stringify({ ...data }),
+      });
     },
     onSuccess: (res) => {
+      openToast(false, res.message ?? feedback.commentCreated);
       setName("");
       setContent("");
       setCaptchaToken(null);

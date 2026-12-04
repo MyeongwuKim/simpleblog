@@ -1,3 +1,5 @@
+import { feedback } from "@/app/lib/feedback";
+import { apiFailure, apiServerFailure, apiSuccess } from "@/app/lib/server/apiResponse";
 import { NextResponse, NextRequest } from "next/server";
 import { db } from "@/app/lib/db";
 import { Prisma } from "@prisma/client";
@@ -28,17 +30,7 @@ export const GET = async (req: NextRequest) => {
       return NextResponse.json(await getCollectionFeedPage(req.nextUrl.searchParams.get("cursor")));
     }
   } catch (e: unknown) {
-    if (e instanceof Error) {
-      return NextResponse.json(
-        { ok: false, error: e.message },
-        { status: 500 }
-      );
-    }
-
-    return NextResponse.json(
-      { ok: false, error: "Unknown error" },
-      { status: 500 }
-    );
+    return apiServerFailure("컬렉션을 불러오지 못했습니다.", e);
   }
 };
 
@@ -57,27 +49,15 @@ export const POST = async (req: NextRequest) => {
         updatedAt: true,
       },
     });
-    return NextResponse.json({ ok: true, data: collection });
+    return apiSuccess({ data: collection }, feedback.collectionCreated);
   } catch (e: unknown) {
     if (
       e instanceof Prisma.PrismaClientKnownRequestError &&
       e.code === "P2002"
     ) {
-      return NextResponse.json(
-        { ok: false, data: null, error: "중복된 컬렉션 이름입니다." },
-        { status: 200 }
-      );
+      return apiFailure(409, "중복된 컬렉션 이름입니다.", { data: null });
     }
-    if (e instanceof Error) {
-      return NextResponse.json(
-        { ok: false, error: e.message },
-        { status: 500 }
-      );
-    }
-    return NextResponse.json(
-      { ok: false, error: "Unknown error" },
-      { status: 500 }
-    );
+    return apiServerFailure("컬렉션을 등록하지 못했습니다.", e);
   }
 };
 
@@ -85,15 +65,6 @@ export const DELETE = async (req: NextRequest) => {
   try {
     req.nextUrl.searchParams.get("id");
   } catch (e: unknown) {
-    if (e instanceof Error) {
-      return NextResponse.json(
-        { ok: false, error: e.message },
-        { status: 500 }
-      );
-    }
-    return NextResponse.json(
-      { ok: false, error: "Unknown error" },
-      { status: 500 }
-    );
+    return apiServerFailure("컬렉션을 삭제하지 못했습니다.", e);
   }
 };

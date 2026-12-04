@@ -95,3 +95,15 @@ test("새 글을 발행하면 연결이 반영된 글을 반환한다", async ()
   });
   expect(revalidateTag).toHaveBeenCalledWith(`collections:${destinationId}`);
 });
+
+test("잘못된 게시글 요청 본문은 저장을 시도하지 않고 공통 입력 오류를 반환한다", async () => {
+  const malformed = (path: string) => new NextRequest(`http://localhost${path}`, { method: "POST", body: "{" });
+  for (const response of [
+    await createPost(malformed("/api/post")),
+    await updatePost(malformed(`/api/post/${postId}`), { params: Promise.resolve({ postId }) }),
+  ]) {
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ ok: false, code: "INVALID_REQUEST", error: "요청 형식이 올바르지 않습니다." });
+  }
+  expect(mockTransaction).not.toHaveBeenCalled();
+});

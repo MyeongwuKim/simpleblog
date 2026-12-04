@@ -1,3 +1,4 @@
+import { apiServerFailure } from "@/app/lib/server/apiResponse";
 import { db } from "@/app/lib/db";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -28,15 +29,6 @@ export const GET = async (req: NextRequest) => {
       nextCursor: postData.length > 0 ? postData[postData.length - 1].id : null,
     });
   } catch (e: unknown) {
-    if (e instanceof Error) {
-      return NextResponse.json(
-        { ok: false, error: e.message },
-        { status: 500 }
-      );
-    }
-    return NextResponse.json(
-      { ok: false, error: "Unknown error" },
-      { status: 500 }
-    );
+    return apiServerFailure("임시글을 불러오지 못했습니다.", e);
   }
 };

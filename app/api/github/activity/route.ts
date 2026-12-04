@@ -1,3 +1,4 @@
+import { apiFailure, apiServerFailure } from "@/app/lib/server/apiResponse";
 import { db } from "@/app/lib/db";
 import { getGitHubUsername } from "@/app/lib/githubActivity";
 import { getGitHubActivity } from "@/app/lib/server/githubActivity";
@@ -8,9 +9,9 @@ export async function GET() {
   try {
     const profile = await db.profile.findFirst({ select: { github: true } });
     const username = getGitHubUsername(profile?.github);
-    if (!username) return NextResponse.json({ ok: false, error: "GitHub 프로필 주소가 없습니다." }, { status: 404 });
+    if (!username) return apiFailure(404, "GitHub 프로필 주소가 없습니다.");
     return NextResponse.json({ ok: true, data: await getGitHubActivity(username) });
-  } catch {
-    return NextResponse.json({ ok: false, error: "GitHub 활동을 불러오지 못했습니다." }, { status: 503 });
+  } catch (error) {
+    return apiServerFailure("GitHub 활동을 불러오지 못했습니다.", error, 503);
   }
 }

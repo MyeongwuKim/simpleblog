@@ -1,3 +1,4 @@
+import { feedback } from "@/app/lib/feedback";
 import type { Profile } from "@prisma/client";
 import type { FetchFailure, FetchSuccess } from "./types";
 
@@ -9,7 +10,7 @@ export async function fetchProfile(): Promise<FetchSuccess<Profile | null>> {
   const jsonData: FetchSuccess<Profile | null> | FetchFailure = await res.json();
 
   if (!jsonData.ok) {
-    throw new Error(`API 오류입니다. (${jsonData.error})`);
+    throw new Error(jsonData.error ?? feedback.unexpected);
   }
   return jsonData;
 }

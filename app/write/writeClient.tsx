@@ -1,4 +1,6 @@
 "use client";
+import { feedback } from "@/app/lib/feedback";
+import { requestMutation } from "@/app/lib/fetchers/mutation";
 import {
   createContext,
   useCallback,
@@ -208,7 +210,6 @@ export default function WriteClient({ postId }: { postId: string }) {
     });
 
     router.replace(`/write?id=${res.id}`);
-    openToast(false, "임시저장을 완료하였습니다.", 1);
   };
 
   const updateTempPost = (res: Post) => {
@@ -233,7 +234,6 @@ export default function WriteClient({ postId }: { postId: string }) {
       queryClient.invalidateQueries({ queryKey: postQuery.queryKey });
     }
     queryClient.invalidateQueries({ queryKey: ["temp"], exact: true });
-    openToast(false, "임시저장을 완료하였습니다.", 1);
   };
 
   const deleteTempPostCache = (res: Post) => {
@@ -290,7 +290,6 @@ export default function WriteClient({ postId }: { postId: string }) {
     queryClient.invalidateQueries({ queryKey: postListKey(), exact: true });
 
     router.push(`/post/${res.slug}`);
-    if (prevIsTemp) openToast(false, "글 작성을 완료하였습니다.", 1);
   };
 
   const handleNewPost = (res: SavedPost) => {
@@ -305,7 +304,6 @@ export default function WriteClient({ postId }: { postId: string }) {
       exact: false,
     });
     router.push(`/post/${res.post.slug}`);
-    openToast(false, "글 작성을 완료하였습니다.", 1);
   };
 
   const updateMuate = useMutation<
@@ -314,19 +312,16 @@ export default function WriteClient({ postId }: { postId: string }) {
     PostPayload
   >({
     mutationFn: async (data) => {
-      const result = await (
-        await fetch(`/api/post/${postId}`, {
-          method: "POST",
-          body: JSON.stringify({
-            ...data,
-            ...(!data.isTemp && state.isTemp ? { createdAt: new Date() } : {}),
-          }),
-        })
-      ).json();
-      if (!result.ok) throw new Error(result.error);
-      return result;
+      return requestMutation(`/api/post/${postId}`, {
+        method: "POST",
+        body: JSON.stringify({
+          ...data,
+          ...(!data.isTemp && state.isTemp ? { createdAt: new Date() } : {}),
+        }),
+      });
     },
     onSuccess: async (res) => {
+      openToast(false, res.message ?? (res.data.post.isTemp ? feedback.draftSaved : result?.data?.isTemp ? feedback.postCreated : feedback.postUpdated));
       await refreshPostCollections(res.data.previousCollectionId, res.data.post.collectionId);
       if (res.data.post.isTemp) updateTempPost(res.data.post); //임시글 수정
       else if (isValidPostId && result?.ok)
@@ -343,16 +338,13 @@ export default function WriteClient({ postId }: { postId: string }) {
     PostPayload
   >({
     mutationFn: async (data) => {
-      const result = await (
-        await fetch("/api/post", {
-          method: "POST",
-          body: JSON.stringify({ ...data }),
-        })
-      ).json();
-      if (!result.ok) throw new Error(result.error);
-      return result;
+      return requestMutation("/api/post", {
+        method: "POST",
+        body: JSON.stringify({ ...data }),
+      });
     },
     onSuccess: async (res) => {
+      openToast(false, res.message ?? (res.data.post.isTemp ? feedback.draftSaved : feedback.postCreated));
       await refreshPostCollections(null, res.data.post.collectionId);
       if (res.data.post.isTemp) insertTempPost(res.data.post);
       else {

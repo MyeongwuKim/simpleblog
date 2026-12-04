@@ -1,3 +1,4 @@
+import { feedback } from "@/app/lib/feedback";
 import type { Collection, Post } from "@prisma/client";
 import type { FetchFailure, FetchPage, FetchSuccess } from "./types";
 
@@ -28,7 +29,7 @@ export const fetchFeedCollections = async (
   const res = await fetch(url);
 
   if (!res.ok) {
-    return { ok: false, data: [], error: `HTTP ${res.status}` };
+    return { ok: false, data: [], error: (await res.json().catch(() => null))?.error ?? feedback.unexpected };
   }
 
   const jsonData: CollectionFeedPage | FetchFailure = await res.json();
@@ -54,7 +55,7 @@ async function fetchCollection<T>(
   const jsonData: FetchSuccess<T> | FetchFailure = await res.json();
 
   if (!jsonData.ok) {
-    throw new Error(`API 오류 (${jsonData.error})`);
+    throw new Error(jsonData.error ?? feedback.unexpected);
   }
 
   return jsonData;
@@ -92,7 +93,7 @@ export async function fetchAllCollections(
     await res.json();
 
   if (!jsonData.ok) {
-    throw new Error(`API 오류 (${jsonData.error})`);
+    throw new Error(jsonData.error ?? feedback.unexpected);
   }
 
   return jsonData;

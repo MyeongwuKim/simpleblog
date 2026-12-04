@@ -1,4 +1,6 @@
 "use client";
+import { feedback } from "@/app/lib/feedback";
+import { requestMutation } from "@/app/lib/fetchers/mutation";
 import { Post } from "@prisma/client";
 import type { DraftPostData } from "@/app/lib/fetchers/post";
 import LabelButton from "../buttons/labelButton";
@@ -25,16 +27,11 @@ export default function TempItem({
   const { openToast, openModal } = useUI();
   const { mutate } = useMutation<QueryResponse<Post>, Error>({
     mutationFn: async () => {
-      const result = await (
-        await fetch(`/api/post/${id}`, {
-          method: "DELETE",
-        })
-      ).json();
-
-      if (!result.ok) throw new Error(result.error);
-      return result;
+      return requestMutation(`/api/post/${id}`, {
+        method: "DELETE",
+      });
     },
-    onSuccess: () => {
+    onSuccess: (res) => {
       queryClient.setQueryData<InfiniteData<InfiniteResponse<DraftPostData>>>(["temp"], (old) => {
         if (!old) return old;
 
@@ -48,7 +45,7 @@ export default function TempItem({
           }),
         };
       });
-      openToast(false, "임시글이 삭제 되었습니다.", 1);
+      openToast(false, res.message ?? feedback.draftDeleted);
     },
     onError: (error) => openToast(true, error.message, 1),
   });

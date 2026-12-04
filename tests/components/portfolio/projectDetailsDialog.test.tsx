@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import ProjectDetailsDialog from "@/app/portfolio/_components/projectDetailsDialog";
 import { portfolioProjects } from "@/app/portfolio/projects";
 
@@ -22,4 +22,17 @@ test("로그인한 작성자에게 해당 프로젝트 ID의 수정 화면으로
   const project = { ...portfolioProjects[0], id: "ab5f978c-65d4-48ed-a99c-707d54082afe" };
   render(<ProjectDetailsDialog project={project} canEdit onClose={jest.fn()} />);
   expect(screen.getByRole("link", { name: "프로젝트 수정" })).toHaveAttribute("href", `/portfolio/manage/${project.id}?from=detail`);
+});
+
+test("상세 이미지 확대 팝업에서 Escape를 눌러도 기존 상세 모달은 유지한다", () => {
+  const onClose = jest.fn();
+  const project = portfolioProjects[0];
+  render(<ProjectDetailsDialog project={project} onClose={onClose} />);
+  fireEvent.click(screen.getByRole("button", { name: /확대 보기/ }));
+  expect(screen.getAllByRole("dialog")).toHaveLength(2);
+  const lightbox = screen.getByRole("dialog", { name: /확대 보기/ });
+  fireEvent(lightbox, new Event("cancel", { bubbles: true, cancelable: true }));
+  expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  expect(onClose).not.toHaveBeenCalled();
+  expect(document.body.style.overflow).toBe("hidden");
 });

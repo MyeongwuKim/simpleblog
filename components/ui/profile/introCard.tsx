@@ -91,7 +91,7 @@ export default function IntroCard({
       if (file.size > MAX_IMAGE_FILE_BYTES) {
         openToast(
           true,
-          "파일 용량이 너무 큽니다. 10MB 이하 이미지로 업로드해주세요.",
+          "이미지는 10MB 이하로 선택해 주세요.",
           1
         );
         return;

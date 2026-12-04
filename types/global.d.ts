@@ -22,6 +22,8 @@ declare global {
   }
 
   interface QueryResponse<T> {
+    message?: string;
+    code?: string;
     ok: boolean;
     error: string;
     data: T;

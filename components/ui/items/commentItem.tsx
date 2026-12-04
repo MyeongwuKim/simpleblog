@@ -1,4 +1,6 @@
 "use client";
+import { feedback } from "@/app/lib/feedback";
+import { requestMutation } from "@/app/lib/fetchers/mutation";
 
 import ReactMD from "@/components/write/reactMD";
 
@@ -23,15 +25,12 @@ function CommentItem({ content, createdAt, id, name, isMe }: CommentData) {
   const { mutate } = useMutation<QueryResponse<CommentData>, Error, { id: string }>(
     {
       mutationFn: async (data) => {
-        const result = await (
-          await fetch(`/api/comments?id=${data.id}`, {
-            method: "DELETE",
-          })
-        ).json();
-        if (!result.ok) throw new Error(result.error);
-        return result;
+        return requestMutation(`/api/comments?id=${data.id}`, {
+          method: "DELETE",
+        });
       },
       onSuccess: (res) => {
+        openToast(false, res.message ?? feedback.commentDeleted);
         queryClient.setQueryData<InfiniteData<InfiniteResponse<CommentData>>>(["comments"], (oldData) => {
           if (!oldData) return oldData;
 

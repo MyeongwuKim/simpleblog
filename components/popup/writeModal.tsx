@@ -1,4 +1,6 @@
 "use client";
+import { feedback } from "@/app/lib/feedback";
+import { requestMutation } from "@/app/lib/fetchers/mutation";
 
 import { AnimatePresence, motion } from "framer-motion";
 import { useRef, useState } from "react";
@@ -291,16 +293,13 @@ function CollectionModal({ onClose, defaultValue }: CollectionModalProps) {
         throw new Error("중복된 컬렉션 이름입니다.");
       }
 
-      const result = await (
-        await fetch("/api/collections", {
-          method: "POST",
-          body: JSON.stringify({ slug }),
-        })
-      ).json();
-      if (!result.ok) throw new Error(result.error);
-      return result;
+      return requestMutation("/api/collections", {
+        method: "POST",
+        body: JSON.stringify({ slug }),
+      });
     },
-    onSuccess: ({ data }) => {
+    onSuccess: ({ data, message }) => {
+      openToast(false, message ?? feedback.collectionCreated);
       queryClient.setQueryData<FetchSuccess<CollectionOption[]>>(
         collectionListKey,
         (current) => ({

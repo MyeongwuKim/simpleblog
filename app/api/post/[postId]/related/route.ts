@@ -1,3 +1,4 @@
+import { apiFailure, apiServerFailure } from "@/app/lib/server/apiResponse";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/app/lib/db";
 
@@ -16,10 +17,7 @@ export async function GET(
 
   try {
     if (!postId) {
-      return NextResponse.json(
-        { ok: false, error: "postId 누락" },
-        { status: 400 }
-      );
+      return apiFailure(400, "글 ID가 필요합니다.");
     }
 
     const where =
@@ -62,15 +60,6 @@ export async function GET(
       nextCursor,
     });
   } catch (e: unknown) {
-    if (e instanceof Error) {
-      return NextResponse.json(
-        { ok: false, error: e.message },
-        { status: 500 }
-      );
-    }
-    return NextResponse.json(
-      { ok: false, error: "Unknown error" },
-      { status: 500 }
-    );
+    return apiServerFailure("관련 글을 불러오지 못했습니다.", e);
   }
 }

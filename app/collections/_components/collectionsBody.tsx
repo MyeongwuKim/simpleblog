@@ -1,4 +1,6 @@
 "use client";
+import { feedback } from "@/app/lib/feedback";
+import { requestMutation } from "@/app/lib/fetchers/mutation";
 import {
   collectionDetailQuery,
   collectionPostsQuery,
@@ -66,21 +68,17 @@ export default function CollectionsBody({ collectionId }: CollectionBodyProps) {
     MutatePayloadType
   >({
     mutationFn: async (payload) => {
-      const result = await (
-        await fetch(`/api/collections/${collectionId}`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(payload),
-        })
-      ).json();
-
-      if (!result.ok) throw new Error(result.error);
-      return result;
+      return requestMutation(`/api/collections/${collectionId}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
     },
     onSuccess: (res) => {
       setIsModify(false);
+      openToast(false, res.message ?? feedback.collectionUpdated);
       void queryClient.invalidateQueries({
         queryKey: collectionPostsQuery(collectionId).queryKey,
         exact: true,
@@ -171,20 +169,16 @@ export default function CollectionsBody({ collectionId }: CollectionBodyProps) {
       // 순서를 바꾸면 폴더의 첫 세 글도 달라지므로 목록의 미리보기를 다시 조회한다.
       void queryClient.invalidateQueries({ queryKey: ["collections"], exact: true });
     },
+    onError: (error) => openToast(true, error.message),
   });
 
-  const { mutate: deleteMutate } = useMutation<{ ok: boolean }, Error>({
+  const { mutate: deleteMutate } = useMutation<{ ok: boolean; message?: string }, Error>({
     mutationFn: async () => {
-      const result = await (
-        await fetch(`/api/collections/${collectionId}`, {
-          method: "DELETE",
-        })
-      ).json();
-
-      if (!result.ok) throw new Error(result.error);
-      return result;
+      return requestMutation(`/api/collections/${collectionId}`, {
+        method: "DELETE",
+      });
     },
-    onSuccess: () => {
+    onSuccess: (res) => {
       queryClient.setQueryData<InfiniteData<InfiniteResponse<Collection>>>(
         ["collections"],
         (old) => {
@@ -199,9 +193,10 @@ export default function CollectionsBody({ collectionId }: CollectionBodyProps) {
           };
         }
       );
-      openToast(false, "성공적으로 삭제하였습니다.", 1);
+      openToast(false, res.message ?? feedback.collectionDeleted);
       route.replace("/collections");
     },
+    onError: (error) => openToast(true, error.message),
   });
 
   const [originTitle, setOriginTitle] = useState("");

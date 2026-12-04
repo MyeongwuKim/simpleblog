@@ -1,4 +1,6 @@
 "use client";
+import { feedback } from "@/app/lib/feedback";
+import { requestMutation } from "@/app/lib/fetchers/mutation";
 
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -60,14 +62,9 @@ export default function CommonPost({ postId, collection }: CommonPostProps) {
     Error
   >({
     mutationFn: async () => {
-      const result = await (
-        await fetch(`/api/post/${postId}`, {
-          method: "DELETE",
-        })
-      ).json();
-
-      if (!result.ok) throw new Error(result.error);
-      return result;
+      return requestMutation(`/api/post/${postId}`, {
+        method: "DELETE",
+      });
     },
     onSuccess: async (res) => {
       const postLists = { queryKey: postListKey() };
@@ -112,7 +109,7 @@ export default function CommonPost({ postId, collection }: CommonPostProps) {
         return { ...old, data };
       });
       // 해당 post 상세 캐시 제거
-      openToast(false, "성공적으로 삭제하였습니다.", 1);
+      openToast(false, res.message ?? feedback.postDeleted);
       route.replace("/");
       queryClient.setQueryData(postQuery.queryKey, undefined);
       queryClient.invalidateQueries(postLists);

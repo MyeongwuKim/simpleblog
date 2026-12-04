@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { FiImage, FiUpload } from "react-icons/fi";
 import PortfolioThumbnail from "./portfolioThumbnail";
+import PortfolioImageExpand from "./portfolioImageExpand";
 import type { PortfolioImageDraft } from "../_lib/portfolioMediaDraft";
 
 /** 기존 저장 이미지 또는 새로 선택한 파일을 미리 보여준다. 파일 업로드는 프로젝트 저장 시 처리하며 주소는 직접 입력하지 않는다. */
@@ -18,7 +19,7 @@ export default function PortfolioImageField({ label, value, onChange, disabled }
   const hasImage = Boolean(value.file || value.url);
   return <div className="portfolio-editor-image-field">
     <div className="portfolio-editor-image-preview">
-      {validPreview ? <PortfolioThumbnail src={address} alt={`${label} 미리보기`} width={240} height={150} /> : <FiImage aria-hidden="true" />}
+      {validPreview ? <PortfolioImageExpand src={address} label={label} disabled={disabled}><PortfolioThumbnail src={address} alt={`${label} 미리보기`} width={240} height={150} /></PortfolioImageExpand> : <FiImage aria-hidden="true" />}
     </div>
     <div className="portfolio-editor-image-inputs">
       <strong className="portfolio-image-field-title">{label}</strong>

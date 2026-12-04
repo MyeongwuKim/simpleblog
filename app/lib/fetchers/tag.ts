@@ -1,3 +1,4 @@
+import { feedback } from "@/app/lib/feedback";
 import type { Tag } from "@prisma/client";
 import type { FetchSuccess } from "./types";
 
@@ -14,7 +15,7 @@ export async function fetchTagList(): Promise<FetchSuccess<TagListItem[]>> {
     },
   });
 
-  if (!res.ok) throw new Error("데이터를 가져오지 못했습니다.");
+  if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? feedback.unexpected);
 
   const jsonData: FetchSuccess<TagListItem[]> = await res.json();
 

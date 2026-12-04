@@ -14,7 +14,7 @@ import {
 import { modalManager } from "@/app/lib/modalManager";
 
 export type UIController = {
-  openToast: (isWarning: boolean, msg: string, time: number) => void;
+  openToast: (isWarning: boolean, msg: string, time?: number) => void;
   openModal: <T extends ModalType>(
     type: T,
     props: ModalPropsMap[T]
@@ -36,8 +36,9 @@ export default function useUIController(): UIController {
   const dispatch = useAppDispatch();
 
   const openToast = useCallback(
-    (isWarning: boolean, msg: string, time: number) => {
-      dispatch(addToast({ isWarning, msg, time }));
+    (isWarning: boolean, msg: string, time?: number) => {
+      // 짧은 기존 호출의 표시 시간은 공통 최소 시간으로 보정한다.
+      dispatch(addToast({ isWarning, msg, time: Math.max(time ?? 0, isWarning ? 5 : 3) }));
     },
     [dispatch]
   );

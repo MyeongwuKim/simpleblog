@@ -1,3 +1,4 @@
+import { apiFailure } from "@/app/lib/server/apiResponse";
 import { getToken } from "next-auth/jwt";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -23,10 +24,7 @@ export async function middleware(request: NextRequest) {
       pathname.endsWith("/view")
     )
   ) {
-    return NextResponse.json(
-      { error: "API 접근 권한이 없습니다." },
-      { status: 401 }
-    );
+    return apiFailure(401, "로그인이 필요합니다.");
   }
 
   return NextResponse.next();

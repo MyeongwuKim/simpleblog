@@ -1,3 +1,4 @@
+import { apiFailure, apiServerFailure } from "@/app/lib/server/apiResponse";
 import { db } from "@/app/lib/db";
 import { deleteCloudflareImage } from "@/app/lib/server/cloudflareImages";
 import type { Prisma } from "@prisma/client";
@@ -64,10 +65,7 @@ async function runCleanup() {
     const result = await cleanup();
     return NextResponse.json(result, { status: result.ok ? 200 : 502 });
   } catch (e: unknown) {
-    return NextResponse.json(
-      { ok: false, error: e instanceof Error ? e.message : "Unknown error" },
-      { status: 500 }
-    );
+    return apiServerFailure("이미지를 정리하지 못했습니다.", e);
   }
 }
 
@@ -75,7 +73,7 @@ async function runCleanup() {
 export const POST = async (req: NextRequest) => {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("x-cron-token") !== secret) {
-    return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+    return apiFailure(401, "인증이 필요합니다.");
   }
   return runCleanup();
 };
@@ -84,7 +82,7 @@ export const POST = async (req: NextRequest) => {
 export const GET = async (req: NextRequest) => {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
-    return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+    return apiFailure(401, "인증이 필요합니다.");
   }
   return runCleanup();
 };

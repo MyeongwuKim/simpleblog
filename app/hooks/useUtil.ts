@@ -91,22 +91,24 @@ export const getCloudflareImageErrorMessage = (error: unknown): string => {
   const message = getErrorMessage(error).toLowerCase();
 
   if (
+    message.includes("10mb 이하") ||
     message.includes("too large") ||
     message.includes("maximum upload size") ||
     message.includes("10485760")
   ) {
-    return "파일 용량이 너무 큽니다. 10MB 이하 이미지로 업로드해주세요.";
+    return "이미지는 10MB 이하로 선택해 주세요.";
   }
 
   if (
+    message.includes("gif 크기") ||
     message.includes("pixel") ||
     message.includes("frame") ||
     message.includes("dimension")
   ) {
-    return "GIF 크기가 너무 큽니다. 길이 또는 해상도를 줄여주세요.";
+    return "GIF 크기가 너무 큽니다. 길이 또는 해상도를 줄여 주세요.";
   }
 
-  return "이미지 업로드중 실패하였습니다.";
+  return "이미지를 업로드하지 못했습니다. 다시 시도해 주세요.";
 };
 
 export function formatRelativeTime(date: Date | string) {

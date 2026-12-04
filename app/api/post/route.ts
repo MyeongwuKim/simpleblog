@@ -1,3 +1,5 @@
+import { feedback } from "@/app/lib/feedback";
+import { apiFailure, apiServerFailure, apiSuccess } from "@/app/lib/server/apiResponse";
 import { db } from "@/app/lib/db";
 import { getPostImageConnections, UnavailablePostImageError } from "@/app/lib/server/postImages";
 import { getFirstPostsPage, getPostsPage } from "@/app/lib/server/postList";
@@ -17,17 +19,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json(page);
   } catch (e) {
-    console.error("❌ GET /api/posts 에러:", e);
-    if (e instanceof Error) {
-      return NextResponse.json(
-        { ok: false, error: e.message },
-        { status: 500 }
-      );
-    }
-    return NextResponse.json(
-      { ok: false, error: "Unknown error" },
-      { status: 500 }
-    );
+    return apiServerFailure("글을 불러오지 못했습니다.", e);
   }
 }
 
@@ -115,7 +107,8 @@ async function syncPostCollection({
 
 /** 새 글을 저장하고, 컬렉션을 연결했다면 연결이 반영된 글을 반환한다. */
 export const POST = async (req: NextRequest) => {
-  const jsonData = await req.json();
+  const jsonData = await req.json().catch(() => null);
+  if (!jsonData || typeof jsonData !== "object" || Array.isArray(jsonData)) return apiFailure(400, "요청 형식이 올바르지 않습니다.");
   const {
     content,
     tag,
@@ -204,21 +197,16 @@ export const POST = async (req: NextRequest) => {
       revalidateTag(`collections:${result.post.collectionId}`);
     }
 
-    return NextResponse.json({
-      ok: true,
+    return apiSuccess({
       data: {
         post: result.post,
         tag: result.tags,
       },
-    });
+    }, result.post.isTemp ? feedback.draftSaved : feedback.postCreated);
   } catch (e) {
     if (e instanceof UnavailablePostImageError) {
-      return NextResponse.json({ ok: false, error: e.message }, { status: 409 });
+      return apiFailure(409, e.message);
     }
-    console.error(e);
-    return NextResponse.json(
-      { ok: false, error: "Post create failed" },
-      { status: 500 }
-    );
+    return apiServerFailure("글을 저장하지 못했습니다.", e);
   }
 };

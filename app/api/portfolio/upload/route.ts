@@ -1,3 +1,4 @@
+import { apiFailure, apiServerFailure } from "@/app/lib/server/apiResponse";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/lib/authOptions";
 import { NextRequest, NextResponse } from "next/server";
@@ -15,16 +16,16 @@ function detectImageType(data: Buffer) {
 /** 인증 후 이미지 파일을 기존 Cloudflare Images 저장소에 올린다. 데모는 실제 파일을 제한된 이미지 데이터로 보존한다. */
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
-  if (!session?.user) return NextResponse.json({ ok: false, error: "로그인이 필요합니다." }, { status: 401 });
+  if (!session?.user) return apiFailure(401, "로그인이 필요합니다.");
   try {
     const form = await req.formData();
     const file = form.get("file");
     const isDemo = process.env.NEXT_PUBLIC_DEMO === "true";
     const maxSize = isDemo ? MAX_DEMO_IMAGE_BYTES : MAX_PORTFOLIO_IMAGE_BYTES;
-    if (!(file instanceof File) || !file.size || file.size > maxSize) return NextResponse.json({ ok: false, error: `이미지는 ${isDemo ? 1 : 4}MB 이하로 업로드해주세요.` }, { status: 400 });
+    if (!(file instanceof File) || !file.size || file.size > maxSize) return apiFailure(400, `이미지는 ${isDemo ? 1 : 4}MB 이하로 업로드해주세요.`);
     const data = Buffer.from(await file.arrayBuffer());
     const type = detectImageType(data);
-    if (!type || type !== file.type) return NextResponse.json({ ok: false, error: "JPG, PNG, WebP 이미지 파일만 올릴 수 있습니다." }, { status: 400 });
+    if (!type || type !== file.type) return apiFailure(400, "JPG, PNG, WebP 이미지 파일만 올릴 수 있습니다.");
     if (isDemo) return NextResponse.json({ ok: true, url: `data:${type};base64,${data.toString("base64")}` });
     if (!process.env.CF_ACCOUNT || !process.env.CF_TOKEN) throw new Error("이미지 저장소 설정이 없습니다.");
     const body = new FormData();
@@ -37,7 +38,6 @@ export async function POST(req: NextRequest) {
     if (!response.ok || !result.success || !result.result?.id) throw new Error(result.errors?.[0]?.message ?? "이미지 업로드 실패");
     return NextResponse.json({ ok: true, url: getDeliveryDomain(result.result.id, "public") });
   } catch (error) {
-    console.error("포트폴리오 이미지 업로드 실패", error);
-    return NextResponse.json({ ok: false, error: "이미지를 업로드하지 못했습니다. 다시 시도해주세요." }, { status: 502 });
+    return apiServerFailure("이미지를 업로드하지 못했습니다.", error, 502);
   }
 }

@@ -1,3 +1,4 @@
+import { apiFailure, apiServerFailure } from "@/app/lib/server/apiResponse";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/app/lib/db";
 import { deleteCloudflareImage } from "@/app/lib/server/cloudflareImages";
@@ -9,7 +10,7 @@ export const POST = async (req: NextRequest) => {
     const size: { width: number; height: number } | null = postUpload ? await req.json() : null;
     if (postUpload && (!size || !Number.isInteger(size.width) || size.width <= 0 ||
         !Number.isInteger(size.height) || size.height <= 0)) {
-      return NextResponse.json({ ok: false, error: "이미지 크기가 올바르지 않습니다." }, { status: 400 });
+      return apiFailure(400, "이미지 크기가 올바르지 않습니다.");
     }
 
     const version = postUpload ? "v2" : "v1";
@@ -31,16 +32,13 @@ export const POST = async (req: NextRequest) => {
     } = await cfRes.json();
 
     if (!cfRes.ok || !response?.success || !response?.result?.uploadURL) {
-      const message =
-        response?.errors?.[0]?.message ??
-        "이미지 업로드 URL 생성에 실패하였습니다.";
-      return NextResponse.json({ ok: false, error: message }, { status: 502 });
+      return apiServerFailure("이미지 업로드를 준비하지 못했습니다.", response?.errors, 502);
     }
 
     if (size) {
       const { id: imageId, uploadURL } = response.result;
       if (!imageId) {
-        return NextResponse.json({ ok: false, error: "이미지 ID를 받지 못했습니다." }, { status: 502 });
+        return apiFailure(502, "이미지 ID를 받지 못했습니다.");
       }
 
       try {
@@ -59,21 +57,15 @@ export const POST = async (req: NextRequest) => {
       ok: true,
       ...response.result,
     });
-  } catch {
-    return NextResponse.json({
-      ok: false,
-      error: "이미지 서버와 통신중 오류가 발생하였습니다.",
-    });
+  } catch (e) {
+    return apiServerFailure("이미지 업로드를 준비하지 못했습니다.", e, 502);
   }
 };
 
 export const DELETE = async (req: NextRequest) => {
   const id = req.nextUrl.searchParams.get("id");
   if (!id) {
-    return NextResponse.json(
-      { ok: false, error: "id required" },
-      { status: 400 }
-    );
+    return apiFailure(400, "이미지 ID가 필요합니다.");
   }
 
   try {
@@ -90,16 +82,7 @@ export const DELETE = async (req: NextRequest) => {
       ok: true,
     });
   } catch (e: unknown) {
-    if (e instanceof Error) {
-      return NextResponse.json(
-        { ok: false, error: e.message },
-        { status: 500 }
-      );
-    }
-    return NextResponse.json(
-      { ok: false, error: "Unknown error" },
-      { status: 500 }
-    );
+    return apiServerFailure("이미지를 삭제하지 못했습니다.", e);
   }
 };
 // async function handler(req: NextApiRequest, res: NextApiResponse) {

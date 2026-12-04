@@ -16,6 +16,7 @@ function getClientIp(req: Request) {
   return "0.0.0.0";
 }
 
+import { apiServerFailure } from "@/app/lib/server/apiResponse";
 import { db } from "@/app/lib/db";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
@@ -33,37 +34,40 @@ export async function GET(
   const today = dayKey();
   const yesterday = yesterdayKey();
 
-  const [total, todayCount, yesterdayCount] = await Promise.all([
-    // 전체
-    db.postViewLog.count({
-      where: { postId },
-    }),
+  try {
+    const [total, todayCount, yesterdayCount] = await Promise.all([
+      // 전체
+      db.postViewLog.count({
+        where: { postId },
+      }),
 
-    // 오늘
-    db.postViewLog.count({
-      where: {
-        postId,
-        date: today,
-      },
-    }),
+      // 오늘
+      db.postViewLog.count({
+        where: {
+          postId,
+          date: today,
+        },
+      }),
 
-    // 어제
-    db.postViewLog.count({
-      where: {
-        postId,
-        date: yesterday,
+      // 어제
+      db.postViewLog.count({
+        where: {
+          postId,
+          date: yesterday,
+        },
+      }),
+    ]);
+    return NextResponse.json({
+      ok: true,
+      data: {
+        total,
+        today: todayCount,
+        yesterday: yesterdayCount,
       },
-    }),
-  ]);
-  console.log(total);
-  return NextResponse.json({
-    ok: true,
-    data: {
-      total,
-      today: todayCount,
-      yesterday: yesterdayCount,
-    },
-  });
+    });
+  } catch (error) {
+    return apiServerFailure("조회수를 불러오지 못했습니다.", error);
+  }
 }
 
 export async function POST(
@@ -91,8 +95,7 @@ export async function POST(
       return NextResponse.json({ ok: false });
     }
 
-    console.error(e);
-    return NextResponse.json({ ok: false }, { status: 500 });
+    return apiServerFailure("조회수를 기록하지 못했습니다.", e);
   }
 
   return NextResponse.json({ ok: true });

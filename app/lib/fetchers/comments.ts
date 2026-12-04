@@ -1,3 +1,4 @@
+import { feedback } from "@/app/lib/feedback";
 import type { Comment } from "@prisma/client";
 import type { FetchFailure, FetchPage } from "./types";
 
@@ -16,7 +17,7 @@ export async function fetchComments(cursor?: string): Promise<InfiniteResponse<C
   const res = await fetch(url);
 
   if (!res.ok) {
-    return { ok: false, data: [], error: `HTTP ${res.status}` };
+    return { ok: false, data: [], error: (await res.json().catch(() => null))?.error ?? feedback.unexpected };
   }
 
   const jsonData: FetchPage<CommentData> | FetchFailure = await res.json();

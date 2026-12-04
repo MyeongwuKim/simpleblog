@@ -1,3 +1,5 @@
+import { feedback } from "@/app/lib/feedback";
+import { apiFailure, apiServerFailure, apiSuccess } from "@/app/lib/server/apiResponse";
 import { db } from "@/app/lib/db";
 import { Comment } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
@@ -7,16 +9,7 @@ export const GET = async (req: NextRequest) => {
   try {
     return NextResponse.json(await getCommentsPage(req.nextUrl.searchParams.get("cursor")));
   } catch (e: unknown) {
-    if (e instanceof Error) {
-      return NextResponse.json(
-        { ok: false, error: e.message },
-        { status: 500 }
-      );
-    }
-    return NextResponse.json(
-      { ok: false, error: "Unknown error" },
-      { status: 500 }
-    );
+    return apiServerFailure("방명록을 불러오지 못했습니다.", e);
   }
 };
 
@@ -40,10 +33,7 @@ export const POST = async (req: NextRequest) => {
     const verification = await verifyRes.json();
 
     if (!verification.success) {
-      return NextResponse.json(
-        { ok: false, error: "reCAPTCHA 인증 실패" },
-        { status: 400 }
-      );
+      return apiFailure(400, "인증에 실패했습니다. 다시 시도해 주세요.");
     }
 
     const commentData = await db.comment.create({
@@ -53,18 +43,9 @@ export const POST = async (req: NextRequest) => {
         isMe,
       },
     });
-    return NextResponse.json({ ok: true, data: commentData });
+    return apiSuccess({ data: commentData }, feedback.commentCreated);
   } catch (e: unknown) {
-    if (e instanceof Error) {
-      return NextResponse.json(
-        { ok: false, error: e.message },
-        { status: 500 }
-      );
-    }
-    return NextResponse.json(
-      { ok: false, error: "Unknown error" },
-      { status: 500 }
-    );
+    return apiServerFailure("방명록을 등록하지 못했습니다.", e);
   }
 };
 
@@ -73,10 +54,7 @@ export const DELETE = async (req: NextRequest) => {
     const id = req.nextUrl.searchParams.get("id");
 
     if (!id) {
-      return NextResponse.json(
-        { ok: false, error: "삭제할 코멘트 id가 필요합니다." },
-        { status: 400 }
-      );
+      return apiFailure(400, "삭제할 방명록 ID가 필요합니다.");
     }
     const deleteComment = await db.comment.delete({
       where: {
@@ -84,20 +62,10 @@ export const DELETE = async (req: NextRequest) => {
       },
     });
 
-    return NextResponse.json({
-      ok: true,
+    return apiSuccess({
       data: deleteComment,
-    });
+    }, feedback.commentDeleted);
   } catch (e: unknown) {
-    if (e instanceof Error) {
-      return NextResponse.json(
-        { ok: false, error: e.message },
-        { status: 500 }
-      );
-    }
-    return NextResponse.json(
-      { ok: false, error: "Unknown error" },
-      { status: 500 }
-    );
+    return apiServerFailure("방명록을 삭제하지 못했습니다.", e);
   }
 };

@@ -1,4 +1,6 @@
 "use client";
+import { feedback } from "@/app/lib/feedback";
+import { requestMutation } from "@/app/lib/fetchers/mutation";
 import { useCallback } from "react";
 import { FiX } from "react-icons/fi";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -33,15 +35,12 @@ export default function TagForm() {
     { id: string }
   >({
     mutationFn: async ({ id }) => {
-      const result = await (
-        await fetch(`/api/tag?id=${id}`, {
-          method: "DELETE",
-        })
-      ).json();
-      if (!result.ok) throw new Error(result.error);
-      return result;
+      return requestMutation(`/api/tag?id=${id}`, {
+        method: "DELETE",
+      });
     },
     onSuccess: (result) => {
+      openToast(false, result.message ?? feedback.tagDeleted);
       queryClient.invalidateQueries({ queryKey: ["tag"] });
       for (const post of result.data.post) {
         queryClient.setQueryData(

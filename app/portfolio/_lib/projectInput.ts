@@ -12,9 +12,10 @@ const record = (value: unknown): Record<string, unknown> => {
   return value as Record<string, unknown>;
 };
 function text(value: unknown, label: string, max: number, required = true) {
-  if (typeof value !== "string") throw new PortfolioValidationError(`${label}을 입력해주세요.`);
+  if (typeof value !== "string") throw new PortfolioValidationError(`${label}: 입력값이 올바르지 않습니다.`);
   const result = value.trim();
-  if ((required && !result) || result.length > max) throw new PortfolioValidationError(`${label}은 ${required ? "1~" : "최대 "}${max}자로 입력해주세요.`);
+  if (required && !result) throw new PortfolioValidationError(`${label}: 값을 입력해 주세요.`);
+  if (result.length > max) throw new PortfolioValidationError(`${label}: 최대 ${max}자까지 입력할 수 있습니다.`);
   return result;
 }
 function httpsUrl(value: string) {
@@ -24,27 +25,29 @@ function localAsset(value: string) { return /^\/portfolio\/[\w./-]+$/.test(value
 
 /** 미디어 주소는 HTTPS와 기존 정적 표지, 데모의 제한된 이미지 데이터만 허용한다. */
 function imageUrl(value: unknown, label: string, isDemo: boolean) {
-  const address = text(value, label, isDemo ? Math.ceil(MAX_DEMO_IMAGE_BYTES / 3) * 4 + 50 : 2000);
+  if (typeof value !== "string" || !value.trim()) throw new PortfolioValidationError(`${label}를 선택해 주세요.`);
+  const address = value.trim();
+  if (address.length > (isDemo ? Math.ceil(MAX_DEMO_IMAGE_BYTES / 3) * 4 + 50 : 2000)) throw new PortfolioValidationError(`${label}의 용량 또는 주소 길이가 제한을 초과했습니다.`);
   if (httpsUrl(address) || localAsset(address) || (isDemo && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(address))) return address;
-  throw new PortfolioValidationError(`${label}은 HTTPS 주소 또는 업로드한 이미지여야 합니다.`);
+  throw new PortfolioValidationError(`${label}: 올바른 이미지를 선택해 주세요.`);
 }
 function link(value: unknown, label: string) {
   const address = text(value ?? "", label, 2000, false);
   if (!address || httpsUrl(address) || /^\/(?!\/)[^\\\s]*$/.test(address)) return address;
-  throw new PortfolioValidationError(`${label}은 HTTPS 주소를 입력해주세요.`);
+  throw new PortfolioValidationError(`${label}: HTTPS 주소를 입력해 주세요.`);
 }
 
 /** 요청 본문을 실제 전시 데이터로 검증·정규화한다. 임의 ID나 실행 가능한 URL은 저장하지 않는다. */
 export function parsePortfolioInput(value: unknown, isDemo = false): PortfolioInput {
   const input = record(value);
   const media = record(input.media);
-  if (input.kind !== "web" && input.kind !== "mobile") throw new PortfolioValidationError("프로젝트 유형을 선택해주세요.");
-  if (typeof input.isPublished !== "boolean") throw new PortfolioValidationError("공개 여부를 선택해주세요.");
+  if (input.kind !== "web" && input.kind !== "mobile") throw new PortfolioValidationError("프로젝트 유형을 선택해 주세요.");
+  if (typeof input.isPublished !== "boolean") throw new PortfolioValidationError("공개 여부를 선택해 주세요.");
   if (!Array.isArray(input.stack) || input.stack.length > 12) throw new PortfolioValidationError("기술 스택은 최대 12개입니다.");
   if (!Array.isArray(media.frames) || media.frames.length > MAX_PORTFOLIO_FRAMES) throw new PortfolioValidationError("상세 화면은 최대 6개입니다.");
   if (!Array.isArray(input.highlights) || input.highlights.length > MAX_PORTFOLIO_HIGHLIGHTS) throw new PortfolioValidationError("주요 기능은 최대 8개입니다.");
   const video = text(media.video ?? "", "미리보기 영상 주소", 2000, false);
-  if (video && !httpsUrl(video) && !localAsset(video)) throw new PortfolioValidationError("영상은 HTTPS 주소를 입력해주세요.");
+  if (video && !httpsUrl(video) && !localAsset(video)) throw new PortfolioValidationError("영상은 HTTPS 주소를 입력해 주세요.");
   return {
     name: text(input.name, "프로젝트 이름", 80), kind: input.kind,
     description: text(input.description, "프로젝트 소개", 1500),

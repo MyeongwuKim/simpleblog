@@ -57,7 +57,7 @@ export default function ProjectShowcase({ firstPage, initialSelectedProject }: {
 
   return (
     <LayoutGroup>
-      {canEdit && <div className="portfolio-owner-actions"><PortfolioAuthorLink href="/portfolio/manage"><FiSettings aria-hidden="true" /> 관리</PortfolioAuthorLink><PortfolioAuthorLink className="archive-start-reading" href="/portfolio/manage/new" eager><FiPlus aria-hidden="true" /> 프로젝트 등록</PortfolioAuthorLink></div>}
+      {canEdit && <div className="portfolio-owner-actions"><PortfolioAuthorLink href="/portfolio/manage"><FiSettings aria-hidden="true" /> 관리</PortfolioAuthorLink><PortfolioAuthorLink className="archive-start-reading" href="/portfolio/manage/new" eager><FiPlus aria-hidden="true" /> 포트폴리오 등록</PortfolioAuthorLink></div>}
       {projects.length === 0 ? <p className="archive-detail-empty">아직 공개된 프로젝트가 없습니다.</p> : <>
       <div className="portfolio-viewbar">
         <span>{hasMore ? `프로젝트 ${projects.length} / ${total}개` : `프로젝트 ${total}개`}</span>

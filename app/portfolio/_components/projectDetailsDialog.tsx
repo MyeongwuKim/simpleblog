@@ -5,6 +5,7 @@ import Image from "next/image";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import PortfolioAuthorLink from "./portfolioAuthorLink";
+import PortfolioImageExpand from "./portfolioImageExpand";
 import { motion, useReducedMotion } from "framer-motion";
 import { FiArrowUpRight, FiChevronDown, FiEdit2, FiX } from "react-icons/fi";
 import type { PortfolioProject } from "../projects";
@@ -78,7 +79,9 @@ export default function ProjectDetailsDialog({ project, onClose, initialFrame = 
             <div className="portfolio-detail-gallery">
               <div className="portfolio-detail-media">
                 <motion.div key={frame?.src ?? project.media.poster} initial={reducedMotion ? false : { opacity: 0.6 }} animate={{ opacity: 1 }} transition={{ duration: reducedMotion ? 0 : 0.2 }}>
-                  <Image src={frame?.src ?? project.media.poster} alt={`${project.name} ${frame?.label ?? "대표 화면"} 예시`} width={960} height={600} unoptimized />
+                  <PortfolioImageExpand src={frame?.src ?? project.media.poster} label={`${project.name} ${frame?.label ?? "대표 화면"}`}>
+                    <Image src={frame?.src ?? project.media.poster} alt={`${project.name} ${frame?.label ?? "대표 화면"} 예시`} width={960} height={600} unoptimized />
+                  </PortfolioImageExpand>
                 </motion.div>
               </div>
               {project.media.frames.length + (distinctCover ? 1 : 0) > 1 && <div className="portfolio-detail-frame-controls" aria-label="프로젝트 화면 미리보기">
