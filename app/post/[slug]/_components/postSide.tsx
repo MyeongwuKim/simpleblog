@@ -5,6 +5,20 @@ import { FiChevronDown, FiList } from "react-icons/fi";
 
 type Heading = { id: string; text: string; level: number };
 
+/** 마지막 제목까지 도달 가능한 스크롤 여백과 실제 읽기 기준선을 계산한다. */
+function getReadingGeometry(last?: HTMLElement | null) {
+  const offset = window.innerWidth <= 600 ? 88 : 120;
+  const scrollingElement = document.scrollingElement ?? document.documentElement;
+  const maxScroll = Math.max(0, scrollingElement.scrollHeight - window.innerHeight);
+  const remaining = Math.max(0, maxScroll - window.scrollY);
+  // 마지막 제목을 기준선까지 올릴 수 없는 페이지에서만 끝부분의 읽기 기준선을 조금씩 내려 중간 목차도 순서대로 활성화한다.
+  const extra = last && maxScroll > 0 ? Math.max(0, last.getBoundingClientRect().top - remaining - offset) : 0;
+  const range = Math.max(1, Math.min(maxScroll, window.innerHeight - offset));
+  const progress = remaining <= 2 ? 1 : Math.max(0, 1 - remaining / range);
+  const readingLine = offset + extra * progress + (extra > 0 && remaining <= 2 ? 2 : 0);
+  return { offset, maxScroll, extra, range, readingLine };
+}
+
 /** 실제 렌더링한 본문의 제목 ID로 목차를 구성한다. 데스크톱은 고정된 색인, 모바일은 펼칠 수 있는 목차로 제공한다. */
 export default function PostSide({ content }: { content: string }) {
   const [headings, setHeadings] = useState<Heading[]>([]);
@@ -18,16 +32,9 @@ export default function PostSide({ content }: { content: string }) {
     let nodes: HTMLElement[] = [];
     let frame = 0;
     const updateActive = () => {
-      const offset = 120;
-      const current = nodes.filter((node) => node.getBoundingClientRect().top <= offset).at(-1);
-      const bodyRect = body.getBoundingClientRect();
-      const last = nodes.at(-1);
-      const scrollingElement = document.scrollingElement ?? document.documentElement;
-      const maxScroll = scrollingElement.scrollHeight - window.innerHeight;
-      const atPageEnd = maxScroll > 0 && window.scrollY >= maxScroll - 2;
-      // 마지막 제목이 상단 기준선까지 올라갈 여백이 없어도 본문 끝을 읽으면 마지막 목차를 활성화한다.
-      const atArticleEnd = bodyRect.bottom <= window.innerHeight + 2 && (bodyRect.top <= offset || atPageEnd);
-      setActiveId(atArticleEnd && last ? last.id : current?.id ?? null);
+      const { readingLine } = getReadingGeometry(nodes.at(-1));
+      const current = nodes.filter((node) => node.getBoundingClientRect().top <= readingLine).at(-1);
+      setActiveId(current?.id ?? null);
     };
     const refresh = () => {
       nodes = Array.from(body.querySelectorAll<HTMLElement>("h1[id],h2[id],h3[id],h4[id],h5[id],h6[id]"));
@@ -59,9 +66,23 @@ export default function PostSide({ content }: { content: string }) {
   if (!headings.length) return null;
   const firstLevel = Math.min(...headings.map((heading) => heading.level));
 
-  /** 해당 제목으로 이동한다. 모션 줄이기 환경에서는 애니메이션 없이 이동한다. */
+  /** 스크롤과 클릭에 같은 읽기 기준선을 적용해 하단 제목들도 각각의 위치로 이동한다. */
   function goToHeading(id: string) {
-    document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
+    const heading = document.getElementById(id);
+    if (!heading) return;
+    const last = document.getElementById(headings.at(-1)?.id ?? "");
+    const { offset, maxScroll, extra, range } = getReadingGeometry(last);
+    const documentTop = heading.getBoundingClientRect().top + window.scrollY;
+    const start = maxScroll - range;
+    const startLine = start + offset;
+    // 끝부분의 기준선이 보정되는 구간이라면 그 보정식을 역산해 클릭한 제목의 활성화 위치를 구한다.
+    const target = extra > 0 && documentTop > startLine
+      ? start + (documentTop - startLine) * range / (range + extra)
+      : documentTop - offset;
+    window.scrollTo({
+      top: Math.max(0, Math.min(maxScroll, Math.ceil(target))),
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
   }
 
   return <aside className="archive-reader-toc">
