@@ -639,15 +639,9 @@
 
 .portfolio-highlight-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--color-text2); font-size: 13px; font-weight: 550; }
 .portfolio-highlight-header button { width: 40px; height: 40px; display: grid; place-items: center; }
-.portfolio-highlight-selector { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; padding: 4px; border: 1px solid var(--color-border1); border-radius: 9px; background: var(--color-background2); }
-.portfolio-highlight-selector button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; border: 1px solid transparent; border-radius: 6px; font-size: 13px; font-weight: 550; color: var(--color-text2); cursor: pointer; }
-.portfolio-highlight-selector button:hover:not(:disabled) { border-color: var(--color-border1); }
-.portfolio-highlight-selector button[aria-pressed="true"][data-type="feature"] { color: #2456a6; background: #e8f0ff; border-color: #b6cdf5; }
-.portfolio-highlight-selector button[aria-pressed="true"][data-type="problem"] { color: #92500e; background: #fff2de; border-color: #e9c38f; }
-.dark .portfolio-highlight-selector button[aria-pressed="true"][data-type="feature"] { color: #a9c9ff; background: #203652; border-color: #466c9c; }
-.dark .portfolio-highlight-selector button[aria-pressed="true"][data-type="problem"] { color: #ffcf8c; background: #49351e; border-color: #805a2d; }
-.portfolio-highlight-selector button:focus-visible { outline: 2px solid var(--color-text5); outline-offset: 2px; }
-.portfolio-highlight-selector button:disabled { opacity: .6; cursor: not-allowed; }
+.portfolio-highlight-count { flex-shrink: 0; color: var(--color-text2); font-size: 13px; padding-top: 5px; }
+.portfolio-highlight-add { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 550; }
+.portfolio-highlight-add svg { width: 16px; height: 16px; }
 
 /* 등록 시도 전에는 기본 입력 디자인을 유지하고, 누락된 항목 아래에만 안내한다. */
 .portfolio-editor { --portfolio-field-error: #b33e46; }

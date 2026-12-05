@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import PortfolioPreviewImages from "@/app/portfolio/_components/portfolioPreviewImages";
 import { getProjectPreviewImages, getPortfolioGalleryEntries, portfolioProjects } from "@/app/portfolio/projects";
 
@@ -24,7 +24,7 @@ test("상세 이미지 개수와 무관하게 프로젝트 하나당 갤러리 �
   expect(getProjectPreviewImages(project, true)).toHaveLength(3);
 });
 
-test("활성화된 동안 이미지가 전환되고 종료하면 표지로 돌아간다", () => {
+test("로드된 이미지 하나만 전환하고 종료하면 표지로 돌아간다", async () => {
   jest.useFakeTimers();
   try {
     const images = ["/cover.webp", "/frame.webp"];
@@ -32,11 +32,19 @@ test("활성화된 동안 이미지가 전환되고 종료하면 표지로 돌�
     const sequence = container.querySelector(".portfolio-image-sequence");
     expect(sequence).toHaveAttribute("data-preview-index", "0");
     rerender(<PortfolioPreviewImages images={images} alt="대표 화면" active />);
-    act(() => jest.advanceTimersByTime(1000));
+    act(() => jest.advanceTimersByTime(2000));
+    expect(sequence).toHaveAttribute("data-preview-index", "0");
+    const frame = container.querySelector(".portfolio-preview-frame")!;
+    await act(async () => { fireEvent.load(frame); });
+    act(() => jest.advanceTimersByTime(2000));
     expect(sequence).toHaveAttribute("data-preview-index", "1");
+    expect(screen.getByRole("img", { name: "대표 화면" })).toHaveAttribute("data-active", "false");
+    expect(frame).toHaveAttribute("data-active", "true");
     expect(screen.getByText("2 / 2")).toBeInTheDocument();
     rerender(<PortfolioPreviewImages images={images} alt="대표 화면" active={false} />);
     expect(sequence).toHaveAttribute("data-preview-index", "0");
+    expect(screen.getByRole("img", { name: "대표 화면" })).toHaveAttribute("data-active", "true");
+    expect(frame).toHaveAttribute("data-active", "false");
     act(() => jest.advanceTimersByTime(3000));
     expect(sequence).toHaveAttribute("data-preview-index", "0");
     expect(container.querySelector("video")).toBeNull();

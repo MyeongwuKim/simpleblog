@@ -237,6 +237,14 @@ float edgeFade() {
   return smoother(u / uFade) * smoother((1.0 - u) / uFade);
 }
 
+// Keep the entire source visible with the same dark matte as the compact gallery.
+vec3 sampleContained(sampler2D imageTexture, vec2 uv, float cardAspect, float imageAspect) {
+  vec2 scale = cardAspect > imageAspect ? vec2(cardAspect / imageAspect, 1.0) : vec2(1.0, imageAspect / cardAspect);
+  vec2 imageUV = (uv - 0.5) * scale + 0.5;
+  float inside = step(0.0, imageUV.x) * step(imageUV.x, 1.0) * step(0.0, imageUV.y) * step(imageUV.y, 1.0);
+  return mix(vec3(41.0, 48.0, 71.0) / 255.0, texture(imageTexture, clamp(imageUV, 0.0, 1.0)).rgb, inside);
+}
+
 void main() {
   vec2 extent = uSize * 0.5;
   if (uShadow > 0.0) {
@@ -250,11 +258,9 @@ void main() {
   float cover = clamp(0.5 - d / pixel, 0.0, 1.0);
   vec2 uv = vLocal / uSize + 0.5;
   float aspect = uSize.x / uSize.y;
-  vec2 crop = aspect > uImageAspect ? vec2(1.0, uImageAspect / aspect) : vec2(aspect / uImageAspect, 1.0);
-  vec3 image = texture(uTexture, (uv - 0.5) * crop + 0.5).rgb;
-  vec2 nextCrop = aspect > uNextAspect ? vec2(1.0, uNextAspect / aspect) : vec2(aspect / uNextAspect, 1.0);
+  vec3 image = sampleContained(uTexture, uv, aspect, uImageAspect);
   if (uPreviewMix > 0.0) {
-    vec3 nextImage = texture(uNextTexture, (uv - 0.5) * nextCrop + 0.5).rgb;
+    vec3 nextImage = sampleContained(uNextTexture, uv, aspect, uNextAspect);
     image = mix(image, nextImage, uPreviewMix);
   }
   vec3 color = mix(uPlaceholder, image, uReady);
@@ -753,15 +759,14 @@ const CircularGallery = ({
         let blend = 0;
         const previews = card.item.previewImages ?? [];
         if (!reduce && state.hovered === card.slot && !state.drag && previews.length > 1) {
-          const elapsed = Math.max(0, hoverTime - .65);
-          const step = Math.floor(elapsed / 1.1);
-          const phase = elapsed % 1.1;
+          const step = Math.floor(hoverTime / 2);
+          const phase = hoverTime % 2;
           const from = textureFor(previews[step % previews.length], true);
           const to = textureFor(previews[(step + 1) % previews.length], true);
           if (from.loaded) entry = from;
           if (to.loaded) {
             next = to;
-            blend = ease(clamp(phase / .35, 0, 1)) * to.ready;
+            blend = ease(clamp((phase - 1.82) / .18, 0, 1)) * to.ready;
           }
         }
         gl.activeTexture(gl.TEXTURE1);

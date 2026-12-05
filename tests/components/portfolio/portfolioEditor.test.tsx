@@ -1,7 +1,7 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import PortfolioEditor from "@/app/portfolio/_components/portfolioEditor";
-import { MAX_PORTFOLIO_FRAMES } from "@/app/portfolio/_lib/projectInput";
+import { MAX_PORTFOLIO_FRAMES, MAX_PORTFOLIO_HIGHLIGHTS } from "@/app/portfolio/_lib/projectInput";
 
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn(), refresh: jest.fn() }) }));
 jest.mock("@/components/providers/uiProvider", () => ({ useUI: () => ({ openToast: jest.fn() }) }));
@@ -11,7 +11,7 @@ test("화면과 기능 추가 버튼은 리스트 끝에 유지되고 등록 문
   HTMLElement.prototype.scrollIntoView = scroll;
   render(<QueryClientProvider client={new QueryClient()}><PortfolioEditor /></QueryClientProvider>);
   const frames = screen.getByRole("button", { name: "화면 추가" });
-  const highlights = screen.getByRole("button", { name: "항목 추가" });
+  const highlights = screen.getByRole("button", { name: "기능 추가" });
   for (let i = 0; i < MAX_PORTFOLIO_FRAMES; i++) fireEvent.click(frames);
   expect(frames).toBeDisabled();
   expect(frames.parentElement?.lastElementChild).toBe(frames);
@@ -24,18 +24,46 @@ test("화면과 기능 추가 버튼은 리스트 끝에 유지되고 등록 문
   expect(screen.getByRole("button", { name: "포트폴리오 등록" })).toBeInTheDocument();
 });
 
-test("항목 유형을 선택하면 문제 해결 필드를 표시하고 유형 전환 시 작성 내용을 유지한다", () => {
+test("주요 기능과 문제 해결은 개별 추가 버튼으로 생성하고 전체 제한을 공유한다", () => {
   HTMLElement.prototype.scrollIntoView = jest.fn();
   render(<QueryClientProvider client={new QueryClient()}><PortfolioEditor /></QueryClientProvider>);
-  fireEvent.click(screen.getByRole("button", { name: "항목 추가" }));
-  expect(screen.getByRole("button", { name: "기능 구현" })).toHaveAttribute("aria-pressed", "true");
-  fireEvent.click(screen.getByRole("button", { name: "문제 해결" }));
-  expect(screen.getByRole("textbox", { name: "문제 제목" })).toBeInTheDocument();
-  fireEvent.change(screen.getByRole("textbox", { name: "원인 및 해결 방법" }), { target: { value: "해결 내용" } });
-  fireEvent.click(screen.getByRole("button", { name: "기능 구현" }));
-  expect(screen.queryByRole("textbox", { name: "원인 및 해결 방법" })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "문제 해결" }));
-  expect(screen.getByRole("textbox", { name: "원인 및 해결 방법" })).toHaveValue("해결 내용");
+  const featureSection = screen.getByRole("region", { name: "주요 기능" });
+  const problemSection = screen.getByRole("region", { name: "문제 해결" });
+  const featureAdd = within(featureSection).getByRole("button", { name: "기능 추가" });
+  const problemAdd = within(problemSection).getByRole("button", { name: "문제 해결 추가" });
+  fireEvent.click(featureAdd);
+  fireEvent.click(problemAdd);
+  expect(within(featureSection).getByRole("textbox", { name: "기능 이름" })).toBeInTheDocument();
+  expect(within(problemSection).getByRole("textbox", { name: "문제 제목" })).toBeInTheDocument();
+  expect(within(problemSection).getByRole("textbox", { name: "원인 및 해결 방법" })).toBeInTheDocument();
+  expect(within(featureSection).queryByRole("textbox", { name: "원인 및 해결 방법" })).not.toBeInTheDocument();
+  for (let i = 2; i < MAX_PORTFOLIO_HIGHLIGHTS; i++) fireEvent.click(featureAdd);
+  expect(featureAdd).toBeDisabled();
+  expect(problemAdd).toBeDisabled();
+  fireEvent.click(within(problemSection).getByRole("button", { name: "1번째 문제 해결 제거" }));
+  expect(featureAdd).toBeEnabled();
+  expect(problemAdd).toBeEnabled();
+});
+
+test("기존 혼합 데이터를 각 섹션에서 수정한 뒤 원래 유형과 함께 저장한다", async () => {
+  const project = { id: "demo", name: "테스트", kind: "web" as const, description: "소개", stack: [], href: "", isPublished: true, media: { poster: "/portfolio/simpleblog/posts.webp", frames: [] }, highlights: [
+    { type: "problem" as const, title: "문제", description: "발생", solution: "해결" },
+    { title: "기존 기능", description: "설명" },
+  ] };
+  const fetchMock = jest.spyOn(global, "fetch").mockResolvedValue({ ok: true, json: async () => ({ ok: true }) } as Response);
+  try {
+    render(<QueryClientProvider client={new QueryClient()}><PortfolioEditor project={project} /></QueryClientProvider>);
+    const feature = within(screen.getByRole("region", { name: "주요 기능" }));
+    const problem = within(screen.getByRole("region", { name: "문제 해결" }));
+    expect(feature.getByRole("textbox", { name: "기능 이름" })).toHaveValue("기존 기능");
+    expect(problem.getByRole("textbox", { name: "문제 제목" })).toHaveValue("문제");
+    fireEvent.change(feature.getByRole("textbox", { name: "기능 이름" }), { target: { value: "수정된 기능" } });
+    fireEvent.change(problem.getByRole("textbox", { name: "원인 및 해결 방법" }), { target: { value: "수정된 해결" } });
+    fireEvent.click(screen.getByRole("button", { name: "수정 저장" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const body = JSON.parse(fetchMock.mock.calls[0][1]?.body as string);
+    expect(body.project.highlights).toEqual([{ ...project.highlights[0], solution: "수정된 해결" }, { ...project.highlights[1], title: "수정된 기능" }]);
+  } finally { fetchMock.mockRestore(); }
 });
 
 test("필수 입력 누락은 브라우저 팝업 대신 인라인으로 표시하고 수정하면 해제한다", () => {

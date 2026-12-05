@@ -4,20 +4,20 @@ import Link from "next/link";
 import DropdownBox from "@/components/ui/dropdown/dropdownBox";
 import TagInput from "@/components/ui/input/tagInput";
 import InputField from "@/components/ui/input/inputField";
-import { TextAreaField } from "@/components/ui/input/textAreaField";
 import { useRouter } from "next/navigation";
 import { useUI } from "@/components/providers/uiProvider";
 import { requestMutation } from "@/app/lib/fetchers/mutation";
 import { feedback } from "@/app/lib/feedback";
 import { useQueryClient } from "@tanstack/react-query";
 import { PORTFOLIO_QUERY_KEY } from "../_lib/pagination";
-import { FiPlus, FiTrash2, FiUpload, FiCheck, FiCode, FiTool } from "react-icons/fi";
+import { FiPlus, FiUpload } from "react-icons/fi";
 import type { PortfolioHighlight } from "../projects";
 import type { ManagedPortfolioProject } from "../_lib/projectRepository";
 import { MAX_PORTFOLIO_FRAMES, MAX_PORTFOLIO_HIGHLIGHTS, parsePortfolioInput, type PortfolioInput } from "../_lib/projectInput";
 import type { PortfolioImageDraft, PortfolioScreenDraft } from "../_lib/portfolioMediaDraft";
 import PortfolioImageField from "./portfolioImageField";
 import PortfolioRequiredField from "./portfolioRequiredField";
+import PortfolioHighlightSection from "./portfolioHighlightSection";
 import PortfolioSortableFrame from "./portfolioSortableFrame";
 import { DndContext, PointerSensor, KeyboardSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
@@ -57,12 +57,13 @@ export default function PortfolioEditor({ project, returnToDetail = false }: { p
   }, [validationAttempts]);
 
   const frameAddRef = useRef<HTMLButtonElement>(null);
-  const highlightAddRef = useRef<HTMLButtonElement>(null);
-  const pendingScroll = useRef<"frame" | "highlight" | null>(null);
+  const featureAddRef = useRef<HTMLButtonElement>(null);
+  const problemAddRef = useRef<HTMLButtonElement>(null);
+  const pendingScroll = useRef<"frame" | "feature" | "problem" | null>(null);
 
   // 추가된 항목이 렌더링된 다음 리스트 끝의 추가 버튼이 계속 보이도록 스크롤한다.
   useLayoutEffect(() => {
-    const button = pendingScroll.current === "frame" ? frameAddRef.current : pendingScroll.current === "highlight" ? highlightAddRef.current : null;
+    const button = pendingScroll.current === "frame" ? frameAddRef.current : pendingScroll.current === "feature" ? featureAddRef.current : pendingScroll.current === "problem" ? problemAddRef.current : null;
     pendingScroll.current = null;
     button?.scrollIntoView({ block: "nearest", behavior: "instant" });
   }, [frames.length, highlights.length]);
@@ -163,32 +164,16 @@ export default function PortfolioEditor({ project, returnToDetail = false }: { p
         </DndContext>
         <button ref={frameAddRef} type="button" className="portfolio-editor-add" aria-label="화면 추가" title="화면 추가" disabled={frames.length >= MAX_PORTFOLIO_FRAMES} onClick={() => { pendingScroll.current = "frame"; const draftId = `frame-${nextFrameId.current++}`; setFrames((previous) => [...previous, { draftId, label: `화면 ${previous.length + 1}`, url: "" }]); }}><FiPlus aria-hidden="true" /></button>
       </section>
-      <section className="archive-settings-card">
-        <header className="archive-settings-heading"><div><h2>주요 기능 및 문제 해결</h2><p>구현한 기능과 기술적 문제 해결 사례를 정리합니다.</p></div></header>
-        {highlights.map((item, index) => {
-          const type = item.type ?? "feature";
-          const problem = type === "problem";
-          const update = (patch: Partial<PortfolioHighlight>) => setHighlights((previous) => previous.map((entry, i) => i === index ? { ...entry, ...patch } : entry));
-          return <div className="portfolio-editor-repeat" key={index}>
-            <div className="portfolio-highlight-header">
-              <span>항목 유형</span>
-              <button type="button" className="archive-settings-secondary" aria-label={`${index + 1}번째 항목 제거`} onClick={() => setHighlights((previous) => previous.filter((_, i) => i !== index))}><FiTrash2 aria-hidden="true" /></button>
-            </div>
-            <div className="portfolio-highlight-selector" role="group" aria-label={`${index + 1}번째 항목 유형`}>
-              <button type="button" aria-pressed={!problem} data-type="feature" onClick={() => update({ type: "feature" })}><FiCode aria-hidden="true" /> 기능 구현 {!problem && <FiCheck aria-hidden="true" />}</button>
-              <button type="button" aria-pressed={problem} data-type="problem" onClick={() => update({ type: "problem" })}><FiTool aria-hidden="true" /> 문제 해결 {problem && <FiCheck aria-hidden="true" />}</button>
-            </div>
-            <PortfolioRequiredField error={requiredError(!item.title.trim(), problem ? "문제 제목을 입력해 주세요." : "기능 이름을 입력해 주세요.")} label={problem ? "문제 제목" : "기능 이름"} size="sm" type="text" value={item.title} onChange={(e) => update({ title: e.target.value })} maxLength={80} required />
-            <PortfolioRequiredField multiline error={requiredError(!item.description.trim(), problem ? "문제 발생 배경을 입력해 주세요." : "기능 설명을 입력해 주세요.")} label={problem ? "문제 발생 배경" : "기능 설명"} rows={3} value={item.description} onChange={(e) => update({ description: e.target.value })} maxLength={500} required />
-            {problem && <>
-              <PortfolioRequiredField multiline error={requiredError(!item.solution?.trim(), "원인 및 해결 방법을 입력해 주세요.")} label="원인 및 해결 방법" rows={3} value={item.solution ?? ""} onChange={(e) => update({ solution: e.target.value })} maxLength={500} required />
-              <TextAreaField label="해결 결과 (선택)" rows={2} value={item.result ?? ""} onChange={(e) => update({ result: e.target.value })} maxLength={500} />
-            </>}
-          </div>;
-        })}
-        {highlights.length === 0 && <p className="portfolio-editor-empty">기능 구현 또는 문제 해결 사례를 추가할 수 있습니다.</p>}
-        <button ref={highlightAddRef} type="button" className="portfolio-editor-add" aria-label="항목 추가" title="항목 추가" disabled={highlights.length >= MAX_PORTFOLIO_HIGHLIGHTS} onClick={() => { pendingScroll.current = "highlight"; setHighlights((previous) => [...previous, { type: "feature", title: "", description: "" }]); }}><FiPlus aria-hidden="true" /></button>
-      </section>
+      {(["feature", "problem"] as const).map((type) => <PortfolioHighlightSection key={type}
+        type={type}
+        entries={highlights.map((item, index) => ({ item, index })).filter(({ item }) => (item.type ?? "feature") === type)}
+        total={highlights.length}
+        showErrors={validationAttempts > 0}
+        addRef={type === "feature" ? featureAddRef : problemAddRef}
+        onAdd={() => { pendingScroll.current = type; setHighlights((previous) => previous.length < MAX_PORTFOLIO_HIGHLIGHTS ? [...previous, { type, title: "", description: "" }] : previous); }}
+        onChange={(index, patch) => setHighlights((previous) => previous.map((entry, i) => i === index ? { ...entry, ...patch } : entry))}
+        onRemove={(index) => setHighlights((previous) => previous.filter((_, i) => i !== index))}
+      />)}
       <section className="archive-settings-card portfolio-editor-publish"><label><input className="archive-switch" type="checkbox" role="switch" checked={isPublished} onChange={(e) => setPublished(e.target.checked)} /> 포트폴리오에 공개</label><p>해제하면 관리 화면에만 표시됩니다.</p></section>
     </fieldset>
     {error && <p role="alert" className="portfolio-editor-error">{error}</p>}
