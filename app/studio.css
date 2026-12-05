@@ -669,3 +669,20 @@
 .portfolio-frame-handle { touch-action: none; cursor: grab; }
 .portfolio-frame-handle:active { cursor: grabbing; }
 .portfolio-frame-remove { width: 40px; padding: 0; }
+
+/* 콘텐츠가 없는 목록은 한 가지 표면과 타이포그래피로 안내한다. */
+.archive-empty-state { grid-column: 1/-1; min-height: 252px; width: 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 32px 20px; border: 1px solid var(--color-border1); border-radius: 12px; background: var(--archive-paper, var(--color-bg-page2)); text-align: center; }
+.archive-empty-icon { display: grid; place-items: center; width: 62px; height: 62px; margin-bottom: 12px; border: 1px solid var(--color-border1); border-radius: 18px; background: var(--color-background2); color: var(--color-text5); }
+.archive-empty-icon svg { width: 29px; height: 29px; stroke-width: 1.6; }
+.archive-empty-title { color: var(--color-text1); font-size: 18px; font-weight: 650; line-height: 1.45; letter-spacing: -.02em; word-break: keep-all; overflow-wrap: anywhere; }
+.archive-empty-description { max-width: 38ch; color: var(--color-text2); font-size: 13px; line-height: 1.7; word-break: keep-all; overflow-wrap: anywhere; }
+.archive-shelf:has(.archive-empty-state) { border: 0; background: transparent; padding: 0; overflow: visible; }
+.archive-collection-toolbar { display: flex; align-items: center; justify-content: flex-end; min-height: 46px; margin-bottom: 17px; }
+.archive-collections-page:has(.archive-empty-state) > .archive-collection-toolbar { display: none; }
+@media (max-width: 767px) {
+  .archive-collection-toolbar { min-height: 50px; }
+  .archive-empty-state { min-height: 218px; padding: 26px 16px; }
+  .archive-empty-icon { width: 54px; height: 54px; border-radius: 15px; margin-bottom: 8px; }
+  .archive-empty-icon svg { width: 25px; height: 25px; }
+  .archive-empty-title { font-size: 16px; }
+}

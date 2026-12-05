@@ -23,7 +23,9 @@ export function PostList({
       renderItem={(item) => <PostCardItem key={item.id} {...item} />}
       skeleton={PostListSkeleton}
       layout="post-list"
-      emptyMessage="작성된 글이 없습니다."
+      emptyState={filters.tag || filters.datetype
+        ? { kind: "search", title: "조건에 맞는 게시글이 없습니다.", description: "다른 태그나 기간으로 다시 찾아보세요." }
+        : { kind: "post", title: "아직 등록된 게시글이 없습니다.", description: "새로운 개발 기록이 등록되면 이곳에 표시됩니다." }}
       refetchOnMount="always"
     />
   );

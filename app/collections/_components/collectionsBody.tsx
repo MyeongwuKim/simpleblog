@@ -1,4 +1,5 @@
 "use client";
+import ArchiveEmptyState from "@/components/ui/empty/archiveEmptyState";
 import { feedback } from "@/app/lib/feedback";
 import { requestMutation } from "@/app/lib/fetchers/mutation";
 import {
@@ -345,7 +346,7 @@ export default function CollectionsBody({ collectionId }: CollectionBodyProps) {
                   detailData={item}
                 />
               ))}
-              {items.length === 0 && <p className="archive-detail-empty">아직 컬렉션에 등록된 글이 없습니다.</p>}
+              {items.length === 0 && <ArchiveEmptyState kind="post" title="아직 등록된 게시글이 없습니다." description="컬렉션에 추가된 글이 이곳에 표시됩니다." />}
             </div>
           </SortableContext>
         </DndContext>

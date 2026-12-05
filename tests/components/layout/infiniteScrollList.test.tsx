@@ -18,7 +18,7 @@ function renderList(fetchPage: (cursor: string | undefined) => Promise<InfiniteR
         renderItem={(item) => <p key={item}>{item}</p>}
         skeleton={() => <div />}
         layout="test-list"
-        emptyMessage="목록이 비어 있습니다."
+        emptyState={{ kind: "post", title: "목록이 비어 있습니다.", description: "새로운 기록을 기다려 주세요." }}
       />
     </QueryClientProvider>
   );
@@ -78,4 +78,12 @@ test("다음 페이지가 실패하면 기존 항목을 유지하고 실패한 �
   } finally {
     scrollHeight.mockRestore();
   }
+});
+
+test("성공한 빈 목록에 공통 빈 상태와 설명을 표시한다", () => {
+  const fetchPage = jest.fn();
+  renderList(fetchPage, { ok: true, data: [], nextCursor: null }, Date.now());
+  expect(screen.getByRole("status")).toHaveTextContent("목록이 비어 있습니다.");
+  expect(screen.getByText("새로운 기록을 기다려 주세요.")).toBeInTheDocument();
+  expect(fetchPage).not.toHaveBeenCalled();
 });

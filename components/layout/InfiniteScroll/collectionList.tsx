@@ -17,7 +17,7 @@ export function CollectionList({ firstPage, firstPageUpdatedAt }: { firstPage?: 
       renderItem={(item, index) => <CollectionCardItem key={item.id} {...item} preloadPreview={index < 2} />}
       skeleton={CollectionCardSkeleton}
       layout="collection-grid"
-      emptyMessage="작성된 컬렉션이 없습니다."
+      emptyState={{ kind: "collection", title: "아직 등록된 컬렉션이 없습니다.", description: "주제별로 모은 새로운 개발 기록을 기다려 주세요." }}
       staleTime={30 * 1000}
     />
   );

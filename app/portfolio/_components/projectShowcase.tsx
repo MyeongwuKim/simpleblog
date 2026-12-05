@@ -1,5 +1,6 @@
 "use client";
 
+import ArchiveEmptyState from "@/components/ui/empty/archiveEmptyState";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "framer-motion";
@@ -58,7 +59,7 @@ export default function ProjectShowcase({ firstPage, initialSelectedProject }: {
   return (
     <LayoutGroup>
       {canEdit && <div className="portfolio-owner-actions"><PortfolioAuthorLink href="/portfolio/manage"><FiSettings aria-hidden="true" /> 관리</PortfolioAuthorLink><PortfolioAuthorLink className="archive-start-reading" href="/portfolio/manage/new" eager><FiPlus aria-hidden="true" /> 포트폴리오 등록</PortfolioAuthorLink></div>}
-      {projects.length === 0 ? <p className="archive-detail-empty">아직 공개된 프로젝트가 없습니다.</p> : <>
+      {projects.length === 0 ? <ArchiveEmptyState kind="portfolio" title="아직 공개된 프로젝트가 없습니다." description="새 프로젝트가 공개되면 이곳에 표시됩니다." /> : <>
       <div className="portfolio-viewbar">
         <span>{hasMore ? `프로젝트 ${projects.length} / ${total}개` : `프로젝트 ${total}개`}</span>
         <div className="portfolio-view-switch" aria-label="포트폴리오 보기 방식">

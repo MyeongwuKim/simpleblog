@@ -1,5 +1,4 @@
 import { CollectionList } from "@/components/layout/InfiniteScroll/collectionList";
-import PageHeading from "@/components/layout/pageHeading";
 import { Suspense } from "react";
 import { CollectionCardSkeleton } from "@/components/ui/skeleton";
 import { getCollectionFeedPage } from "@/app/lib/server/collectionFeed";
@@ -11,7 +10,8 @@ export const dynamic = "force-dynamic";
 export default function Collections() {
   return (
     <section className="listing-page archive-collections-page" aria-labelledby="collection-index-title">
-      <PageHeading id="collection-index-title" title="컬렉션" meta="최근 업데이트순" />
+      <h1 id="collection-index-title" className="sr-only">컬렉션</h1>
+      <p className="archive-collection-toolbar listing-heading-meta">최근 업데이트순</p>
       <div className="archive-shelf">
         <Suspense fallback={<div className="collection-grid" role="status" aria-label="컬렉션 불러오는 중" aria-busy="true">{Array.from({ length: 4 }, (_, index) => <CollectionCardSkeleton key={index} />)}</div>}>
           <InitialCollectionList />

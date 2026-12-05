@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import ProjectShowcase from "../_components/projectShowcase";
-import PageHeading from "@/components/layout/pageHeading";
 import { getPublicPortfolioPage, getPublicPortfolioProject } from "../_lib/projectRepository";
 import { isPortfolioId } from "../_lib/projectInput";
 import "../portfolio.css";
@@ -17,7 +16,7 @@ export default async function PortfolioPage({ searchParams }: { searchParams: Pr
   const initialSelectedProject = validId && !firstPage.data.some((project) => project.id === projectId) ? await getPublicPortfolioProject(projectId) : null;
   return (
     <section className="listing-page portfolio-page archive-portfolio-page" aria-labelledby="portfolio-title">
-      <PageHeading id="portfolio-title" title="포트폴리오" meta={`프로젝트 ${firstPage.total}개`} />
+      <h1 id="portfolio-title" className="sr-only">포트폴리오</h1>
       <ProjectShowcase firstPage={firstPage} initialSelectedProject={initialSelectedProject} />
     </section>
   );

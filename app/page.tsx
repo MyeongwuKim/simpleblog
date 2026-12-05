@@ -5,7 +5,6 @@ import { Suspense } from "react";
 import Postfilter, { PostPeriodFilter } from "@/components/layout/postFilter";
 import { getFirstPostsPage } from "./lib/server/postList";
 import BlogIdentity from "@/components/layout/blogIdentity";
-import PageHeading from "@/components/layout/pageHeading";
 import { PostListSkeleton } from "@/components/ui/skeleton";
 
 interface HomePageProps {
@@ -24,7 +23,7 @@ export default async function Home({ searchParams }: HomePageProps) {
   const filters = { ...(tag && { tag }), ...(datetype && { datetype }) };
   return (
     <section className="listing-page archive-posts-page" aria-labelledby="posts-title">
-      <PageHeading id="posts-title" title="게시글" />
+      <h1 id="posts-title" className="sr-only">게시글</h1>
       <div className="studio-identity-strip"><BlogIdentity /></div>
       <div className="archive-workspace">
         <aside className="archive-topic-index" aria-label="주제별 기록">

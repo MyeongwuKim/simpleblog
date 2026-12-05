@@ -25,7 +25,7 @@ export function CommentList({ firstPage, firstPageUpdatedAt }: { firstPage?: Fet
       renderItem={(item) => <CommentItem key={item.id} {...item} />}
       skeleton={CommentSkeleton}
       layout="comment-list"
-      emptyMessage="작성된 댓글이 없습니다."
+      emptyState={{ kind: "guestbook", title: "아직 남겨진 방명록이 없습니다.", description: "첫 방문 기록을 남겨 주세요." }}
       staleTime={30 * 1000}
     />
   );

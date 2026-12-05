@@ -1,3 +1,4 @@
+import ArchiveEmptyState from "@/components/ui/empty/archiveEmptyState";
 import AdminWorkspace from "@/components/layout/adminWorkspace";
 import { getManagedPortfolioSummaries } from "../_lib/projectRepository";
 import Link from "next/link";
@@ -11,7 +12,7 @@ export default async function PortfolioManagePage() {
   const projects = await getManagedPortfolioSummaries();
   return <AdminWorkspace active="portfolio">
     <div className="portfolio-manager-toolbar"><span>{projects.length}개의 프로젝트</span><PortfolioAuthorLink className="archive-start-reading" href="/portfolio/manage/new" eager><FiPlus aria-hidden="true" /> 포트폴리오 등록</PortfolioAuthorLink></div>
-    {!projects.length && <p className="archive-detail-empty">아직 등록한 프로젝트가 없습니다.</p>}
+    {!projects.length && <ArchiveEmptyState kind="portfolio" title="아직 등록된 프로젝트가 없습니다." description="프로젝트를 등록하고 포트폴리오를 구성해 보세요." />}
     <div className="portfolio-manager-list">{projects.map((project) => <article className="portfolio-manager-item" key={project.id}>
       <div className="portfolio-manager-cover"><PortfolioThumbnail src={project.poster} alt="" width={168} height={106} /></div>
       <div className="portfolio-manager-copy"><span className="portfolio-publication" data-published={project.isPublished}>{project.isPublished ? "공개" : "비공개"}</span><h2>{project.name}</h2><p>{project.description}</p></div>

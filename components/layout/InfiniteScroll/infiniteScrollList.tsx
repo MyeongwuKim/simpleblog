@@ -1,4 +1,4 @@
-import NoPostIcon from "@/components/ui/icon/noPostIcon";
+import ArchiveEmptyState, { type ArchiveEmptyStateProps } from "@/components/ui/empty/archiveEmptyState";
 import {
   type InfiniteData,
   type QueryKey,
@@ -18,7 +18,7 @@ interface InfiniteScrollListProps<T> {
   renderItem: (item: T, index: number) => ReactNode;
   skeleton: ComponentType;
   layout: string;
-  emptyMessage: string;
+  emptyState: ArchiveEmptyStateProps;
   staleTime?: number;
   refetchOnMount?: boolean | "always";
 }
@@ -34,7 +34,7 @@ export default function InfiniteScrollList<T>({
   renderItem,
   skeleton: Skeleton,
   layout,
-  emptyMessage,
+  emptyState,
   staleTime = 5 * 60 * 1000,
   refetchOnMount = true,
 }: InfiniteScrollListProps<T>) {
@@ -101,9 +101,7 @@ export default function InfiniteScrollList<T>({
         {items.map(renderItem)}
         {items.length > 0 && <div ref={ref} className="h-10 w-full col-span-full" />}
         {!isLoading && items.length === 0 && !error && (
-          <div className="col-span-full flex flex-col items-center justify-center py-20 text-gray-400 w-full">
-            <NoPostIcon content={emptyMessage} />
-          </div>
+          <ArchiveEmptyState {...emptyState} />
         )}
       </div>
       {isFetchingNextPage && <div className={layout}>{placeholders}</div>}

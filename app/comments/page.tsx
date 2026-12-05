@@ -1,6 +1,5 @@
 import { CommentList } from "@/components/layout/InfiniteScroll/commentList";
 import CommentsLayout from "@/app/comments/_components/commentsLayout";
-import PageHeading from "@/components/layout/pageHeading";
 import { Suspense } from "react";
 import { TempItemSkeleton } from "@/components/ui/skeleton";
 import { getCommentsPage } from "@/app/lib/server/commentList";
@@ -8,11 +7,11 @@ import { getCommentsPage } from "@/app/lib/server/commentList";
 // 새 방문 기록을 빌드 시점에 고정하지 않고 요청마다 조회한다.
 export const dynamic = "force-dynamic";
 
-/** 공통 목록 제목 아래에 로그인 상태별 작성 폼과 방명록 목록을 표시한다. */
+/** 로그인 상태별 작성 폼과 방명록 목록을 표시한다. */
 export default async function Comments() {
   return (
     <section className="listing-page archive-guestbook-page" aria-labelledby="guestbook-title">
-      <PageHeading id="guestbook-title" title="방명록" />
+      <h1 id="guestbook-title" className="sr-only">방명록</h1>
       <div className="guestbook-content archive-guestbook-layout">
         <section className="archive-guestbook-compose" aria-labelledby="archive-compose-title">
           <h2 id="archive-compose-title">기록 남기기</h2>

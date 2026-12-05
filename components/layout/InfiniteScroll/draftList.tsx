@@ -14,7 +14,7 @@ export function DraftList() {
       renderItem={(item) => <TempItem key={item.id} {...item} />}
       skeleton={DraftItemSkeleton}
       layout="draft-list"
-      emptyMessage="작성된 임시글이 없습니다."
+      emptyState={{ kind: "draft", title: "아직 저장된 임시글이 없습니다.", description: "글을 임시 저장하면 이곳에서 이어서 작성할 수 있습니다." }}
     />
   );
 }
