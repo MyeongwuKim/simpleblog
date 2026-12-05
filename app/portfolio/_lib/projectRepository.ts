@@ -1,6 +1,6 @@
 import { db } from "@/app/lib/db";
 import { portfolioProjects, type PortfolioProject } from "../projects";
-import type { PortfolioProjectRecord } from "@prisma/client";
+import { Prisma, type PortfolioProjectRecord } from "@prisma/client";
 import { PortfolioValidationError, type PortfolioInput } from "./projectInput";
 import { CLOUDFLARE_IMAGE_DELIVERY_BASE } from "@/app/hooks/useUtil";
 import { unstable_cache } from "next/cache";
@@ -14,7 +14,10 @@ function toProject(record: PortfolioProjectRecord): ManagedPortfolioProject {
     id: record.id, name: record.name, kind: record.kind === "mobile" ? "mobile" : "web", description: record.description, stack: record.stack, href: record.href,
     isPublished: record.isPublished,
     media: { poster: record.poster, video: record.video ?? undefined, frames: record.frames.map((frame) => ({ label: frame.label, src: frame.src, galleryPoster: frame.galleryPoster ?? undefined })) },
-    highlights: record.highlights.map(({ title, description }) => ({ title, description })),
+    highlights: record.highlights.map(({ title, description, type, solution, result }) => ({
+      title, description, type: type === "problem" ? "problem" : "feature",
+      ...(type === "problem" ? { solution: solution ?? undefined, result: result ?? undefined } : {}),
+    })),
   };
 }
 
@@ -60,7 +63,7 @@ const getCachedPublicPortfolioPage = unstable_cache(async (cursor: string | null
   ]);
   const data = records.slice(0, PORTFOLIO_PAGE_SIZE).map(toProject);
   return { data, total, nextCursor: records.length > PORTFOLIO_PAGE_SIZE ? data[data.length - 1].id : null };
-}, ["portfolio-page:v1"], { revalidate: 300, tags: [PORTFOLIO_CACHE_TAG] });
+}, ["portfolio-page:v2"], { revalidate: 300, tags: [PORTFOLIO_CACHE_TAG] });
 
 /** 공개 첫 페이지 및 다음 커서의 묶음을 반환한다. 로컬 데모에서만 정적 예시와 저장본을 병합한다. */
 export async function getPublicPortfolioPage(cursor: string | null = null): Promise<PortfolioPageData> {
@@ -76,7 +79,7 @@ export async function getPublicPortfolioPage(cursor: string | null = null): Prom
 const getCachedPublicPortfolioProject = unstable_cache(async (id: string): Promise<PortfolioProject | null> => {
   const record = await db.portfolioProjectRecord.findUnique({ where: { id } });
   return record?.isPublished ? toProject(record) : null;
-}, ["portfolio-detail:v1"], { revalidate: 300, tags: [PORTFOLIO_CACHE_TAG] });
+}, ["portfolio-detail:v2"], { revalidate: 300, tags: [PORTFOLIO_CACHE_TAG] });
 
 export async function getPublicPortfolioProject(id: string): Promise<PortfolioProject | null> {
   if (process.env.NEXT_PUBLIC_DEMO !== "true") return getCachedPublicPortfolioProject(id);
@@ -104,8 +107,22 @@ export async function savePortfolioProject(id: string, input: PortfolioInput, ed
   if (editing && !demoProject && !existing) return null;
   validateHostedMedia(input, existing);
   const data = { name: input.name, kind: input.kind, description: input.description, stack: input.stack, href: input.href, poster: input.media.poster, video: input.media.video ?? null, frames: input.media.frames, highlights: input.highlights, isPublished: input.isPublished };
-  const saved = editing
-    ? await db.portfolioProjectRecord.upsert({ where: { id }, create: { id, ...data }, update: data })
-    : await db.portfolioProjectRecord.create({ data: { id, ...data } });
-  return toProject(saved);
+  try {
+    // 정적 데모만 처음 수정할 때 생성하며, 실제 프로젝트의 수정은 삭제된 레코드를 되살리지 않는다.
+    const saved = demoProject
+      ? await db.portfolioProjectRecord.upsert({ where: { id }, create: { id, ...data }, update: data })
+      : editing
+        ? await db.portfolioProjectRecord.update({ where: { id }, data })
+        : await db.portfolioProjectRecord.create({ data: { id, ...data } });
+    return toProject(saved);
+  } catch (error) {
+    if (editing && error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") return null;
+    throw error;
+  }
+}
+
+/** 등록된 프로젝트 한 건만 삭제한다. 공유될 수 있는 이미지 저장소의 파일은 건드리지 않는다. */
+export async function deletePortfolioProject(id: string) {
+  const result = await db.portfolioProjectRecord.deleteMany({ where: { id } });
+  return result.count === 1;
 }

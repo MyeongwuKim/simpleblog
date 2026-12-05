@@ -320,3 +320,13 @@
 @media (prefers-reduced-motion: reduce) {
   .studio-gallery-stage[data-featured="true"] .studio-compact-card-image .portfolio-image-sequence > img, .studio-compact-card-link svg { transition: none; transform: none !important; }
 }
+
+.portfolio-case-study dt { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; overflow-wrap: anywhere; }
+.portfolio-highlight-badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 5px; font-size: 11px; line-height: 1.4; font-weight: 600; }
+.portfolio-highlight-badge[data-type="feature"] { color: #2456a6; background: #e8f0ff; }
+.portfolio-highlight-badge[data-type="problem"] { color: #92500e; background: #fff2de; }
+.dark .portfolio-highlight-badge[data-type="feature"] { color: #a9c9ff; background: #203652; }
+.dark .portfolio-highlight-badge[data-type="problem"] { color: #ffcf8c; background: #49351e; }
+.portfolio-case-study dd { white-space: pre-wrap; overflow-wrap: anywhere; }
+.portfolio-case-study dd + dd { margin-top: 9px; }
+.portfolio-case-study dd strong { display: block; font-size: 12px; color: var(--color-text1); margin-bottom: 2px; }

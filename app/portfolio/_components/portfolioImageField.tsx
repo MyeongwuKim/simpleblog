@@ -1,12 +1,13 @@
 "use client";
-import { useEffect, useState } from "react";
-import { FiImage, FiUpload } from "react-icons/fi";
+import { useEffect, useId, useState } from "react";
+import { FiImage, FiUpload, FiAlertCircle } from "react-icons/fi";
 import PortfolioThumbnail from "./portfolioThumbnail";
 import PortfolioImageExpand from "./portfolioImageExpand";
 import type { PortfolioImageDraft } from "../_lib/portfolioMediaDraft";
 
 /** 기존 저장 이미지 또는 새로 선택한 파일을 미리 보여준다. 파일 업로드는 프로젝트 저장 시 처리하며 주소는 직접 입력하지 않는다. */
-export default function PortfolioImageField({ label, value, onChange, disabled }: { label: string; value: PortfolioImageDraft; onChange: (value: PortfolioImageDraft) => void; disabled?: boolean }) {
+export default function PortfolioImageField({ label, value, onChange, disabled, error }: { label: string; value: PortfolioImageDraft; onChange: (value: PortfolioImageDraft) => void; disabled?: boolean; error?: string }) {
+  const errorId = useId();
   const [preview, setPreview] = useState("");
   useEffect(() => {
     if (!value.file) { setPreview(""); return; }
@@ -30,12 +31,13 @@ export default function PortfolioImageField({ label, value, onChange, disabled }
         if (!disabled && file) onChange({ url: "", file });
       }}>
         <FiUpload aria-hidden="true" /> {hasImage ? "이미지 변경" : "파일 선택"}
-        <input type="file" aria-label={`${label} 파일 선택`} accept="image/jpeg,image/png,image/webp" disabled={disabled} onChange={(event) => {
+        <input type="file" aria-invalid={!!error} aria-describedby={error ? errorId : undefined} aria-label={`${label} 파일 선택`} accept="image/jpeg,image/png,image/webp" disabled={disabled} onChange={(event) => {
           const file = event.target.files?.[0];
           if (file) onChange({ url: "", file });
           event.target.value = "";
         }} />
       </label>
+      {error && <p id={errorId} className="portfolio-field-error"><FiAlertCircle aria-hidden="true" />{error}</p>}
     </div>
   </div>;
 }

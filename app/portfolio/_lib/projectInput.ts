@@ -45,7 +45,7 @@ export function parsePortfolioInput(value: unknown, isDemo = false): PortfolioIn
   if (typeof input.isPublished !== "boolean") throw new PortfolioValidationError("공개 여부를 선택해 주세요.");
   if (!Array.isArray(input.stack) || input.stack.length > 12) throw new PortfolioValidationError("기술 스택은 최대 12개입니다.");
   if (!Array.isArray(media.frames) || media.frames.length > MAX_PORTFOLIO_FRAMES) throw new PortfolioValidationError("상세 화면은 최대 6개입니다.");
-  if (!Array.isArray(input.highlights) || input.highlights.length > MAX_PORTFOLIO_HIGHLIGHTS) throw new PortfolioValidationError("주요 기능은 최대 8개입니다.");
+  if (!Array.isArray(input.highlights) || input.highlights.length > MAX_PORTFOLIO_HIGHLIGHTS) throw new PortfolioValidationError("기능 및 문제 해결 항목은 최대 8개입니다.");
   const video = text(media.video ?? "", "미리보기 영상 주소", 2000, false);
   if (video && !httpsUrl(video) && !localAsset(video)) throw new PortfolioValidationError("영상은 HTTPS 주소를 입력해 주세요.");
   return {
@@ -57,7 +57,17 @@ export function parsePortfolioInput(value: unknown, isDemo = false): PortfolioIn
       const frame = record(item);
       return { label: text(frame.label, "화면 이름", 80), src: imageUrl(frame.src, "상세 이미지", isDemo), ...(frame.galleryPoster ? { galleryPoster: imageUrl(frame.galleryPoster, "갤러리 이미지", isDemo) } : {}) };
     }) },
-    highlights: input.highlights.map((item) => { const highlight = record(item); return { title: text(highlight.title, "기능 이름", 80), description: text(highlight.description, "기능 설명", 500) }; }),
+    highlights: input.highlights.map((item) => {
+      const highlight = record(item);
+      const type = highlight.type ?? "feature";
+      if (type !== "feature" && type !== "problem") throw new PortfolioValidationError("항목 유형을 선택해 주세요.");
+      const problem = type === "problem";
+      return {
+        type, title: text(highlight.title, problem ? "문제 제목" : "기능 이름", 80),
+        description: text(highlight.description, problem ? "문제 발생 배경" : "기능 설명", 500),
+        ...(problem ? { solution: text(highlight.solution, "원인 및 해결 방법", 500), result: text(highlight.result ?? "", "해결 결과", 500, false) } : {}),
+      };
+    }),
   };
 }
 

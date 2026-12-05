@@ -7,7 +7,7 @@ import Link from "next/link";
 import PortfolioAuthorLink from "./portfolioAuthorLink";
 import PortfolioImageExpand from "./portfolioImageExpand";
 import { motion, useReducedMotion } from "framer-motion";
-import { FiArrowUpRight, FiChevronDown, FiEdit2, FiX } from "react-icons/fi";
+import { FiArrowUpRight, FiChevronDown, FiEdit2, FiX, FiCode, FiTool } from "react-icons/fi";
 import type { PortfolioProject } from "../projects";
 
 // 실제 체험 컴포넌트는 상세 모달에서 체험 영역을 펼칠 때만 로딩한다.
@@ -105,8 +105,16 @@ export default function ProjectDetailsDialog({ project, onClose, initialFrame = 
             </div>
           </div>
           {project.highlights.length > 0 && <section className="portfolio-case-study" aria-labelledby={`${headingId}-features`}>
-            <h3 id={`${headingId}-features`}>주요 기능 및 구현</h3>
-            <dl>{project.highlights.map((item) => <div key={item.title}><dt>{item.title}</dt><dd>{item.description}</dd></div>)}</dl>
+            <h3 id={`${headingId}-features`}>주요 기능 및 문제 해결</h3>
+            <dl>{project.highlights.map((item, index) => {
+              const problem = item.type === "problem";
+              return <div key={index}>
+                <dt><span className="portfolio-highlight-badge" data-type={problem ? "problem" : "feature"}>{problem ? <FiTool aria-hidden="true" /> : <FiCode aria-hidden="true" />}{problem ? "문제 해결" : "기능 구현"}</span><span>{item.title}</span></dt>
+                <dd>{problem && <strong>문제</strong>}{item.description}</dd>
+                {problem && item.solution && <dd><strong>원인 및 해결</strong>{item.solution}</dd>}
+                {problem && item.result && <dd><strong>결과</strong>{item.result}</dd>}
+              </div>;
+            })}</dl>
           </section>}
           {project.id === "simpleblog" && <section className="portfolio-modal-demo">
             <button className="portfolio-demo-toggle" type="button" aria-expanded={demoOpen} aria-controls={demoId} onClick={() => setDemoOpen(!demoOpen)}>

@@ -1,8 +1,9 @@
 /** @jest-environment node */
 
 import { NextRequest } from "next/server";
+import { Prisma } from "@prisma/client";
 import { CLOUDFLARE_IMAGE_DELIVERY_BASE } from "@/app/hooks/useUtil";
-import { GET as list, POST as save } from "@/app/api/portfolio/route";
+import { GET as list, POST as save, DELETE as remove } from "@/app/api/portfolio/route";
 import { POST as upload } from "@/app/api/portfolio/upload/route";
 import { getManagedPortfolioProjects, getManagedPortfolioSummaries, getPublicPortfolioPage, getPublicPortfolioProject } from "@/app/portfolio/_lib/projectRepository";
 import { PORTFOLIO_CACHE_TAG, PORTFOLIO_PAGE_SIZE } from "@/app/portfolio/_lib/pagination";
@@ -14,10 +15,12 @@ const mockFindUnique = jest.fn();
 const mockCount = jest.fn();
 const mockCreate = jest.fn();
 const mockUpsert = jest.fn();
+const mockUpdate = jest.fn();
+const mockDeleteMany = jest.fn();
 jest.mock("next-auth", () => ({ getServerSession: () => mockSession() }));
 jest.mock("@/app/lib/authOptions", () => ({ authOptions: {} }));
 jest.mock("@/app/lib/db", () => ({ db: { portfolioProjectRecord: {
-  findMany: (...args: unknown[]) => mockFindMany(...args), findUnique: (...args: unknown[]) => mockFindUnique(...args), count: (...args: unknown[]) => mockCount(...args), create: (...args: unknown[]) => mockCreate(...args), upsert: (...args: unknown[]) => mockUpsert(...args),
+  findMany: (...args: unknown[]) => mockFindMany(...args), findUnique: (...args: unknown[]) => mockFindUnique(...args), count: (...args: unknown[]) => mockCount(...args), create: (...args: unknown[]) => mockCreate(...args), upsert: (...args: unknown[]) => mockUpsert(...args), update: (...args: unknown[]) => mockUpdate(...args), deleteMany: (...args: unknown[]) => mockDeleteMany(...args),
 } } }));
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn(), revalidateTag: jest.fn(), unstable_cache: (fn: unknown) => fn }));
 
@@ -73,10 +76,10 @@ test("이전에 저장된 이미지 주소는 수정 시 그대로 유지하고 
   const id = "ab5f978c-65d4-48ed-a99c-707d54082afe";
   const media = { poster: "https://example.com/old.webp", frames: [] };
   mockFindUnique.mockResolvedValue({ ...dbRecord(id, true), poster: media.poster });
-  mockUpsert.mockImplementation(({ create }) => Promise.resolve(create));
+  mockUpdate.mockImplementation(({ data }) => Promise.resolve({ id, ...data }));
   expect((await save(request({ id, project: { ...project, media } }))).status).toBe(200);
   expect((await save(request({ id, project: { ...project, media: { ...media, poster: "https://example.com/new.webp" } } }))).status).toBe(400);
-  expect(mockUpsert).toHaveBeenCalledTimes(1);
+  expect(mockUpdate).toHaveBeenCalledTimes(1);
 });
 
 test("운영 파일 업로드는 Cloudflare에 전달하고 해당 저장소의 배달 주소를 반환한다", async () => {
@@ -171,4 +174,45 @@ test("데모에서 실제 이미지 파일을 반환하고 SVG 파일은 거부�
     const bad = new FormData(); bad.set("file", new File(["<svg />"], "bad.svg", { type: "image/svg+xml" }));
     expect((await upload(new NextRequest("http://localhost/api/portfolio/upload", { method: "POST", body: bad }))).status).toBe(400);
   } finally { if (old === undefined) delete process.env.NEXT_PUBLIC_DEMO; else process.env.NEXT_PUBLIC_DEMO = old; }
+});
+
+test("등록 시 기능과 문제 해결을 구분해 저장하고 이전 항목을 기능으로 처리한다", async () => {
+  mockCreate.mockImplementation(({ data }) => Promise.resolve(data));
+  const problem = { type: "problem", title: "지연", description: "문제 배경", solution: "원인 및 해결", result: "검증 결과" };
+  const legacy = { title: "기존 기능", description: "기능 설명" };
+  const result = await save(request({ project: { ...project, highlights: [legacy, problem] } }));
+  expect(result.status).toBe(201);
+  const highlights = [{ ...legacy, type: "feature" }, problem];
+  expect((await result.json()).data.highlights).toEqual(highlights);
+  expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ highlights }) }));
+  expect((await save(request({ project: { ...project, highlights: [{ ...problem, solution: "" }] } }))).status).toBe(400);
+  expect((await save(request({ project: { ...project, highlights: [{ ...legacy, type: "invalid" }] } }))).status).toBe(400);
+  mockFindUnique.mockResolvedValue({ ...dbRecord("legacy", true), highlights: [legacy] });
+  expect((await getPublicPortfolioProject("legacy"))?.highlights).toEqual([{ ...legacy, type: "feature" }]);
+});
+
+test("삭제는 인증된 작성자의 유효한 단일 ID 요청만 처리하고 캐시를 갱신한다", async () => {
+  const id = "ab5f978c-65d4-48ed-a99c-707d54082afe";
+  const req = (value: string) => new NextRequest(`http://localhost/api/portfolio?id=${value}`, { method: "DELETE" });
+  mockSession.mockResolvedValueOnce(null);
+  expect((await remove(req(id))).status).toBe(401);
+  expect((await remove(req("bad"))).status).toBe(400);
+  expect(mockDeleteMany).not.toHaveBeenCalled();
+  mockDeleteMany.mockResolvedValueOnce({ count: 0 }).mockResolvedValueOnce({ count: 1 });
+  expect((await remove(req(id))).status).toBe(404);
+  expect((await remove(req(id))).status).toBe(200);
+  expect(mockDeleteMany).toHaveBeenLastCalledWith({ where: { id } });
+  expect(revalidateTag).toHaveBeenCalledWith(PORTFOLIO_CACHE_TAG);
+  process.env.NEXT_PUBLIC_DEMO = "true";
+  expect((await remove(req("simpleblog"))).status).toBe(400);
+  expect(mockDeleteMany).toHaveBeenCalledTimes(2);
+});
+
+test("수정 조회 이후 삭제된 프로젝트는 다시 생성하지 않고 404를 반환한다", async () => {
+  const id = "ab5f978c-65d4-48ed-a99c-707d54082afe";
+  mockFindUnique.mockResolvedValueOnce({ ...dbRecord(id, true), poster: coverUrl });
+  mockUpdate.mockRejectedValueOnce(new Prisma.PrismaClientKnownRequestError("Record not found", { code: "P2025", clientVersion: "6.19.1" }));
+  expect((await save(request({ id, project }))).status).toBe(404);
+  expect(mockCreate).not.toHaveBeenCalled();
+  expect(mockUpsert).not.toHaveBeenCalled();
 });

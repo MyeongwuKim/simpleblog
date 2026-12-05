@@ -1,7 +1,7 @@
 import { uploadPortfolioImage } from "./uploadPortfolioImage";
 
 export type PortfolioImageDraft = { url: string; file?: File };
-export type PortfolioScreenDraft = PortfolioImageDraft & { label: string; galleryPoster?: string };
+export type PortfolioScreenDraft = PortfolioImageDraft & { label: string; galleryPoster?: string; draftId?: string };
 type MediaDrafts = { poster: PortfolioImageDraft; frames: PortfolioScreenDraft[] };
 
 /** 수정하지 않은 주소는 그대로 유지하고 새 파일만 두 장씩 병렬 업로드한다.
@@ -20,7 +20,7 @@ export async function uploadPortfolioDrafts({ poster, frames }: MediaDrafts, onP
       if (result.status !== "fulfilled") return;
       const target = batch[index].index;
       if (target < 0) nextPoster = { url: result.value };
-      else nextFrames = nextFrames.map((frame, i) => i === target ? { label: frame.label, url: result.value } : frame);
+      else nextFrames = nextFrames.map((frame, i) => i === target ? { ...frame, url: result.value, file: undefined, galleryPoster: undefined } : frame);
     });
     onProgress({ poster: nextPoster, frames: nextFrames });
     const failed = results.find((result): result is PromiseRejectedResult => result.status === "rejected");

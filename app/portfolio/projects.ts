@@ -1,3 +1,12 @@
+/** 기존 제목·설명만 있는 저장본은 기능 구현으로 표시한다. */
+export type PortfolioHighlight = {
+  type?: "feature" | "problem";
+  title: string;
+  description: string;
+  solution?: string;
+  result?: string;
+};
+
 export type PortfolioProject = {
   id: string;
   name: string;
@@ -7,7 +16,7 @@ export type PortfolioProject = {
   href: string;
   /** 목록 표지와 순서대로 전환되는 화면 캡처. video는 이전 저장본과의 호환을 위해 유지한다. */
   media: { poster: string; video?: string; frames: { label: string; src: string; galleryPoster?: string }[] };
-  highlights: { title: string; description: string }[];
+  highlights: PortfolioHighlight[];
 };
 
 /** 데모 환경에서 포트폴리오 전시를 체험할 수 있도록 제공하는 예시 프로젝트. 운영에서는 DB에 저장된 프로젝트만 사용한다. */

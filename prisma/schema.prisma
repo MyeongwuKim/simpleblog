@@ -131,4 +131,8 @@ type PortfolioScreen {
 type PortfolioHighlight {
   title       String
   description String
+  /// 기존 문서에는 유형이 없으므로 조회 시 기능 구현으로 처리한다.
+  type        String?
+  solution    String?
+  result      String?
 }

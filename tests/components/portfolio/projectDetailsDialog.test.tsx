@@ -36,3 +36,15 @@ test("상세 이미지 확대 팝업에서 Escape를 눌러도 기존 상세 모
   expect(onClose).not.toHaveBeenCalled();
   expect(document.body.style.overflow).toBe("hidden");
 });
+
+test("기존 기능과 문제 해결 배지 및 해결 내용을 각각 표시한다", () => {
+  const project = { ...portfolioProjects[0], highlights: [
+    { title: "기존 기능", description: "기능 설명" },
+    { type: "problem" as const, title: "지연 문제", description: "문제 배경", solution: "해결 방법", result: "검증 완료" },
+  ] };
+  render(<ProjectDetailsDialog project={project} onClose={jest.fn()} />);
+  expect(screen.getByText("기능 구현")).toBeInTheDocument();
+  expect(screen.getByText("문제 해결")).toBeInTheDocument();
+  expect(screen.getByText("해결 방법")).toBeInTheDocument();
+  expect(screen.getByText("검증 완료")).toBeInTheDocument();
+});

@@ -39,3 +39,9 @@ test("같은 묶음 중 하나가 실패해도 성공한 주소를 유지해 재
   expect(upload).toHaveBeenCalledTimes(1);
   expect(upload).toHaveBeenCalledWith(cover);
 });
+
+test("업로드 후 프리뷰 정렬용 식별자와 현재 배열 순서를 보존한다", async () => {
+  upload.mockResolvedValueOnce("/portfolio/second.webp").mockResolvedValueOnce("/portfolio/first.webp");
+  const result = await uploadPortfolioDrafts({ poster: { url: "/portfolio/cover.webp" }, frames: [{ draftId: "frame-2", label: "두 번째", url: "", file: second }, { draftId: "frame-1", label: "첫 번째", url: "", file: first }] }, jest.fn());
+  expect(result.frames.map(({ draftId, url }) => ({ draftId, url }))).toEqual([{ draftId: "frame-2", url: "/portfolio/second.webp" }, { draftId: "frame-1", url: "/portfolio/first.webp" }]);
+});
