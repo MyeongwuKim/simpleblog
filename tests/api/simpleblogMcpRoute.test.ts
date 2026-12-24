@@ -12,7 +12,7 @@ jest.mock("@/app/lib/server/mcpAuth",()=>({
 }));
 jest.mock("@/app/lib/server/mcpPosts",()=>({
   InputError:Error,
-  tools:[{name:"list_posts",annotations:{readOnlyHint:true}},{name:"create_draft",annotations:{readOnlyHint:false}}],
+  tools:[{name:"list_posts",annotations:{readOnlyHint:true}},{name:"create_draft",annotations:{readOnlyHint:false}},{name:"list_portfolio_projects",annotations:{readOnlyHint:true}},{name:"get_portfolio_project",annotations:{readOnlyHint:true}},{name:"update_portfolio_project",annotations:{readOnlyHint:false}}],
   callBlogTool:jest.fn(async()=>({posts:[]})),
 }));
 const c = {issuer:"https://blog.example.com",resource:"https://blog.example.com/mcp",clientId:"client",clientSecret:"secret",ownerEmail:"owner",redirectUri:"https://chatgpt.com",clientKey:"hash"};
@@ -44,7 +44,7 @@ test("legacy initialization negotiates a supported version",async()=>{
 test("read-only scope sees static tool descriptors but cannot invoke write tools",async()=>{
   jest.mocked(authenticateMcp).mockResolvedValue({canWrite:false});
   const listed=await (await POST(request("tools/list"))).json();
-  expect(listed.result.tools.map((t:{name:string})=>t.name)).toEqual(["list_posts","create_draft"]);
+  expect(listed.result.tools.map((t:{name:string})=>t.name)).toEqual(["list_posts","create_draft","list_portfolio_projects","get_portfolio_project","update_portfolio_project"]);
   const denied=await (await POST(request("tools/call",{name:"create_draft",arguments:{}}))).json();
   expect(denied.result.isError).toBe(true);
   expect(denied.result._meta["mcp/www_authenticate"][0]).toContain('error="insufficient_scope"');
@@ -65,7 +65,7 @@ test("anonymous discovery lists static tools without using authentication or que
   jest.mocked(authenticateMcp).mockRejectedValue(new Error("DB unavailable"));
   expect((await (await POST(request("initialize",{protocolVersion:"2025-06-18"}))).json()).result.capabilities.tools).toBeDefined();
   expect((await (await POST(request("server/discover"))).json()).result.capabilities.tools).toBeDefined();
-  expect((await (await POST(request("tools/list"))).json()).result.tools.map((t:{name:string})=>t.name)).toEqual(["list_posts","create_draft"]);
+  expect((await (await POST(request("tools/list"))).json()).result.tools.map((t:{name:string})=>t.name)).toEqual(["list_posts","create_draft","list_portfolio_projects","get_portfolio_project","update_portfolio_project"]);
   expect(authenticateMcp).not.toHaveBeenCalled();
   expect(callBlogTool).not.toHaveBeenCalled();
 });
@@ -80,4 +80,21 @@ test("token validation failure fails closed",async()=>{
   jest.mocked(authenticateMcp).mockRejectedValue(new Error("DB unavailable"));
   expect((await POST(request("tools/call",{name:"list_posts"}))).status).toBe(503);
   expect(callBlogTool).not.toHaveBeenCalled();
+});
+
+test("portfolio calls require OAuth and the update requires write scope",async()=>{
+  jest.mocked(authenticateMcp).mockResolvedValue(null);
+  const read=await (await POST(request("tools/call",{name:"list_portfolio_projects"}))).json();
+  expect(read.result.isError).toBe(true);
+  expect(read.result._meta["mcp/www_authenticate"][0]).toContain('scope="blog:read"');
+  jest.mocked(authenticateMcp).mockResolvedValue({canWrite:false});
+  const write=await (await POST(request("tools/call",{name:"update_portfolio_project",arguments:{confirm_public_update:true}}))).json();
+  expect(write.result.isError).toBe(true);
+  expect(write.result._meta["mcp/www_authenticate"][0]).toContain('error="insufficient_scope"');
+  expect(callBlogTool).not.toHaveBeenCalled();
+  jest.mocked(authenticateMcp).mockResolvedValue({canWrite:true});
+  const args={project_id:"simpleblog",expected_updated_at:"2026-12-24T00:00:00.000Z",description:"updated",confirm_public_update:true};
+  const allowed=await (await POST(request("tools/call",{name:"update_portfolio_project",arguments:args}))).json();
+  expect(allowed.result.isError).toBe(false);
+  expect(callBlogTool).toHaveBeenCalledWith("update_portfolio_project",args,c,true);
 });
