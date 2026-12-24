@@ -1,0 +1,63 @@
+# SimpleBlog MCP (ChatGPT 블로그 관리)
+
+기존 Next.js App Router + Prisma/MongoDB, 카카오 관리자 로그인 위에 opt-in MCP endpoint를 추가합니다.
+기존 사이트의 UI나 쓰기 API 경로를 바꾸지 않습니다. 로그인 없이 MCP API, OAuth 토큰 발급, 임시글 목록/본문을 열 수 없으며 데모 환경에서는 MCP가 비활성화됩니다.
+
+## 제공 도구
+
+| 도구 | 기능 |
+| --- | --- |
+| list_posts | 공개 글 / 임시글 목록, 제목 검색·페이지 분할 |
+| get_post | ID 기준 본문(Markdown), 태그, 공개 상태, 최신 수정 시각 |
+| create_draft | 새 임시글 저장 (공개하지 않음), 제목·본문·slug·태그 |
+| update_post | 기존 제목·본문·요약 수정. 공개 글 수정은 별도 확인 필요 |
+| publish_draft | 임시글 공개 발행. 명시적인 발행 확인 필요 |
+
+수정과 발행에는 get_post의 updatedAt이 필요합니다. 최신 버전이 아닌 경우 실패하여 덮어쓰기를 방지합니다. 새로운 글은 항상 임시글이고 삭제 도구는 제공하지 않습니다.
+기존 글의 태그/slug/컬렉션/썸네일/이미지 연결은 보존하며, Cloudflare 이미지 또는 영상 URL을 삭제하거나 새로 추가하는 편집은 기존 블로그 편집기에서 해야 합니다.
+발행 시 태그의 임시 상태를 해제하고 기존 Next.js 캐시 태그를 무효화합니다.
+
+## 운영 배포 전 준비
+
+1. 변경을 리뷰하고 테스트합니다.
+2. Vercel의 환경변수에 아래 값을 **서버 전용**으로 추가합니다. 실제 비밀은 코드나 GitHub에 올리지 않습니다.
+   - SIMPLEBLOG_MCP_ENABLED=true (기본 비활성화, 테스트 전에는 false 유지)
+   - SIMPLEBLOG_MCP_ORIGIN=https://mw-simpleblog.vercel.app (운영 URL과 정확히 일치, 끝에 슬래시 없음; NEXTAUTH_URL과 같은 origin)
+   - SIMPLEBLOG_MCP_CLIENT_ID=simpleblog-chatgpt (공개 client ID)
+   - SIMPLEBLOG_MCP_CLIENT_SECRET: `openssl rand -hex 32`로 생성한 비밀 값 (최소 32자)
+   - SIMPLEBLOG_MCP_OWNER_EMAIL: 기존 카카오 관리자 로그인에 허용된 이메일
+   - SIMPLEBLOG_MCP_REDIRECT_URI: 기본은 https://chatgpt.com/connector_platform_oauth_redirect. ChatGPT 연결 관리 화면에 다른 정확한 콜백 주소가 표시되면 그 주소로 지정합니다.
+3. 기존 Prisma postinstall/generate로 추가된 McpCredential 모델의 클라이언트를 생성합니다. MongoDB에서는 별도 SQL 마이그레이션이 없으며 새 컬렉션의 _id가 토큰 해시의 고유 키가 됩니다. 기존 MongoDB 데이터와 연결을 유지합니다. 운영 DB의 강제 schema reset은 금지합니다.
+4. Vercel 재배포 후 /mcp 및 Discovery endpoint를 검사합니다.
+
+## ChatGPT 연결
+
+ChatGPT 웹의 Plugins에서 Add custom MCP server를 선택합니다 (계정/워크스페이스에서 기능을 지원해야 함).
+- 이름: SimpleBlog
+- Server URL: https://mw-simpleblog.vercel.app/mcp
+- 인증: OAuth, static client credentials
+- Client ID / Client secret: 위에서 설정한 동일 값
+- Scope: blog:read blog:write (읽기 전용으로 연결하려면 blog:read)
+
+정확한 callback URI, issuer, resource 주소가 일치해야 합니다. 기존 카카오 관리자 계정으로 로그인하고 SimpleBlog MCP 권한 동의 화면에서 연결을 허용합니다. 권한 승인 뒤 설치된 플러그인을 대화에서 @SimpleBlog로 선택합니다.
+
+예: "최근 글 목록 보여줘", "내가 제공한 개요로 기술 글 초안을 작성해서 임시 저장해 줘", "이 임시글의 내용을 보여줘", "확인한 이 임시글을 발행해 줘".
+
+OAuth discovery:
+- /.well-known/oauth-protected-resource/mcp
+- /.well-known/oauth-authorization-server
+- /mcp/authorize
+- /mcp/token
+
+인증은 고정 등록 클라이언트, 정확한 콜백 allowlist, PKCE S256, 서명 및 만료 시간이 있는 사용자 동의, 재사용 방지 authorization code, 해시 저장 bearer token, resource/audience 및 scope 검사로 제한됩니다. OAuth access token은 1시간, rotating refresh token은 30일(갱신일 기준)입니다. 발급/검증은 서버에서 처리합니다. 비밀을 교체하거나 SIMPLEBLOG_MCP_ENABLED를 false로 두면 기존 토큰이 무효화됩니다. 새 OAuth 승인 시 만료된 인증 레코드를 정리합니다.
+
+## 검증
+
+- 배포 전 기존 앱의 `npm test -- --runInBand`, `npm run build` 실행.
+- 새 단위 테스트만 실행: `npm test -- --runInBand tests/lib/mcpAuthPrimitives.test.ts tests/lib/mcpPostInputs.test.ts`.
+- 운영 활성화 후 unauthenticated `curl -i https://mw-simpleblog.vercel.app/mcp`는 401과 WWW-Authenticate OAuth discovery URL을 반환해야 합니다. 비활성화하면 503.
+- 로그인하지 않은 /api/temp 요청이 401인지 확인하고, 공개 /api/post 및 공개 글 조회가 정상인지 확인합니다.
+- ChatGPT에서 읽기 도구부터 확인하고, 별도 테스트 글을 사용해서 임시 저장 → 조회 → 수정 → 조회를 확인합니다. 공개 발행은 사용자가 명시적으로 승인한 테스트 글로만 진행합니다.
+- 실패 시 요청을 자동 재전송하지 말고 list_posts/get_post로 실제 반영 여부를 확인합니다.
+
+공식 참고: https://developers.openai.com/plugins/build/auth 및 https://developers.openai.com/plugins/deploy/connect-chatgpt

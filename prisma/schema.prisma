@@ -141,3 +141,18 @@ type PortfolioHighlight {
   solution    String?
   result      String?
 }
+
+// OAuth credentials used only by the opt-in, owner-only MCP server.
+// _id is the SHA-256 digest, never the raw authorization code or token.
+model McpCredential {
+  id          String   @id @map("_id")
+  kind        String
+  clientKey   String
+  subject     String
+  audience    String
+  scope       String
+  challenge   String?
+  redirectUri String?
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+}

@@ -1,3 +1,5 @@
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/app/lib/authOptions";
 import { feedback } from "@/app/lib/feedback";
 import { apiFailure, apiServerFailure, apiSuccess } from "@/app/lib/server/apiResponse";
 import { db } from "@/app/lib/db";
@@ -130,7 +132,10 @@ export const GET = async (
     if (!postData) {
       return apiFailure(404, "존재하지 않는 글입니다.", { data: null });
     }
-    return NextResponse.json({ ok: true, data: postData });
+    if (postData.isTemp && process.env.NEXT_PUBLIC_DEMO !== "true" && !await getServerSession(authOptions)) {
+      return apiFailure(404, "존재하지 않는 글입니다.", { data: null });
+    }
+    return NextResponse.json({ ok: true, data: postData }, postData.isTemp ? { headers: { "Cache-Control": "private, no-store" } } : undefined);
   } catch (e) {
     return apiServerFailure("글을 불러오지 못했습니다.", e);
   }
