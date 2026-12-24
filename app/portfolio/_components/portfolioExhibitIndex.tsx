@@ -1,5 +1,6 @@
 "use client";
 
+import ProjectStatus from "./projectStatus";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useReducedMotion } from "framer-motion";
@@ -65,7 +66,7 @@ export default function PortfolioExhibitIndex({ entries, activeIndex, onSelect, 
       {entries.map((item, index) => <button key={item.project.id} type="button" aria-pressed={index === activeIndex}
         onClick={() => onSelect(index)} className="archive-exhibit-thumb">
         <div className="archive-exhibit-image"><Image src={item.project.media.frames[item.frameIndex]?.src ?? item.image} alt="" width={160} height={100} unoptimized /></div>
-        <span className="archive-exhibit-thumb-copy"><strong>{item.text}</strong><small>{item.project.kind === "web" ? "웹 프로젝트" : "모바일 프로젝트"}</small></span>
+        <span className="archive-exhibit-thumb-copy"><strong>{item.text}</strong><small>{item.project.kind === "web" ? "웹 프로젝트" : "모바일 프로젝트"} <ProjectStatus isCompleted={item.project.isCompleted} /></small></span>
       </button>)}
     </div>
     {edges.overflow && <button type="button" className="archive-exhibit-scroll" aria-label="다음 프로젝트 목록" disabled={!edges.next && !hasMore} aria-busy={!edges.next && loading} onClick={() => scroll(1)}><FiChevronsRight aria-hidden="true" /></button>}

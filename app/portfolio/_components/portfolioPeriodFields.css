@@ -1,0 +1,16 @@
+.portfolio-period { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.portfolio-period .archive-select-trigger { padding-inline: clamp(8px, 3vw, 15px); gap: 4px; }
+.portfolio-calendar { margin: auto; width: min(340px, 92vw); background: transparent; color: var(--color-text1); border: 0; padding: 0; border-radius: 18px; }
+.portfolio-calendar::backdrop { background: rgb(16 20 38 / 45%); }
+.portfolio-calendar .portfolio-calendar-panel { padding: 14px 18px; background: var(--color-bg-page2); border-radius: inherit; }
+.portfolio-calendar-heading, .portfolio-calendar-year { display: flex; align-items: center; justify-content: space-between; }
+.portfolio-calendar-heading { font-size: 14px; color: var(--color-text2); }
+.portfolio-calendar-year { margin: 6px 0 14px; font-size: 19px; }
+.portfolio-calendar button { display: grid; place-items: center; min-width: 40px; min-height: 40px; border-radius: 10px; cursor: pointer; }
+.portfolio-calendar button:focus-visible { outline: 2px solid var(--color-text5); outline-offset: 2px; }
+.portfolio-calendar button:disabled { opacity: .4; cursor: default; }
+.portfolio-calendar button:enabled:hover { background: var(--color-background2); }
+.portfolio-calendar-months { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; font-size: 14px; }
+.portfolio-calendar-months button { min-height: 44px; border: 1px solid var(--color-border1); }
+.portfolio-calendar-months button[aria-pressed="true"], .portfolio-calendar-months button[aria-pressed="true"]:hover { background: var(--color-text1); color: var(--color-bg-page2); }
+.portfolio-calendar-clear { margin: 12px auto 0; padding: 0 12px; font-size: 13px; color: var(--color-text2); }

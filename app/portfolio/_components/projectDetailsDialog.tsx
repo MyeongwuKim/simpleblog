@@ -1,5 +1,7 @@
 "use client";
 
+import ProjectPeriod from "./projectPeriod";
+import ProjectStatus from "./projectStatus";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import dynamic from "next/dynamic";
@@ -112,7 +114,7 @@ export default function ProjectDetailsDialog({ project, onClose, initialFrame = 
         transition={{ duration: reducedMotion ? 0 : 0.23, layout: { duration: reducedMotion ? 0 : 0.42, ease: [0.16, 1, 0.3, 1] } }}
       >
         <header className="portfolio-detail-top">
-          <span>{project.kind === "web" ? "웹 프로젝트" : "모바일 프로젝트"}</span>
+          <span>{project.kind === "web" ? "웹 프로젝트" : "모바일 프로젝트"} <ProjectStatus isCompleted={project.isCompleted} /></span>
           <div className="portfolio-detail-actions">
             {canEdit && <PortfolioAuthorLink href={`/portfolio/manage/${project.id}?from=detail`} eager><FiEdit2 aria-hidden="true" /> 프로젝트 수정</PortfolioAuthorLink>}
             <button ref={closeRef} className="portfolio-modal-close" type="button" aria-label="프로젝트 상세 닫기" onClick={onClose}><FiX aria-hidden="true" /></button>
@@ -148,6 +150,7 @@ export default function ProjectDetailsDialog({ project, onClose, initialFrame = 
             </section>}
             <div className="portfolio-detail-summary">
               <h2 id={headingId}>{project.name}</h2>
+              <ProjectPeriod project={project} />
               <p>{project.description}</p>
               {project.stack.length > 0 && <><h3>기술 스택</h3>
                 <ul className="portfolio-detail-stack" aria-label="기술 스택">{project.stack.map((technology) => <li key={technology}>{technology}</li>)}</ul></>}

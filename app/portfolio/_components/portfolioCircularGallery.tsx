@@ -1,5 +1,7 @@
 "use client";
 
+import ProjectPeriod from "./projectPeriod";
+import ProjectStatus from "./projectStatus";
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import CompactPortfolioGallery from "./compactPortfolioGallery";
@@ -106,7 +108,7 @@ export default function PortfolioCircularGallery({ entries, total, hasMore, load
         <button type="button" aria-label="이전 전시 화면" onClick={() => move(-1)} disabled={activeIndex <= 0}><FiArrowLeft aria-hidden="true" /></button>
         <button type="button" aria-label="다음 전시 화면" onClick={() => move(1)} disabled={activeIndex >= entries.length - 1 && (!hasMore || loading)} aria-busy={activeIndex >= entries.length - 1 && loading}><FiArrowRight aria-hidden="true" /></button>
       </div>
-      <div className="studio-gallery-current" aria-live="polite"><strong>{entry.text}</strong><span>{String(activeIndex + 1).padStart(2, "0")} / {String(total).padStart(2, "0")}</span></div>
+      <div className="studio-gallery-current" aria-live="polite"><strong>{entry.text}{!compact && <> <ProjectStatus isCompleted={entry.project.isCompleted} /></>}</strong>{!compact && <ProjectPeriod project={entry.project} />}<span>{String(activeIndex + 1).padStart(2, "0")} / {String(total).padStart(2, "0")}</span></div>
       <button className="studio-gallery-open" type="button" onClick={() => onOpen(entry)}>상세 보기 <FiArrowUpRight aria-hidden="true" /></button>
     </div>}
   </section>

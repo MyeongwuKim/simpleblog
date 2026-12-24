@@ -7,12 +7,13 @@ import { unstable_cache } from "next/cache";
 import { PORTFOLIO_CACHE_TAG, PORTFOLIO_PAGE_SIZE, type PortfolioPageData } from "./pagination";
 
 export type ManagedPortfolioProject = PortfolioProject & { isPublished: boolean };
-export type ManagedPortfolioSummary = Pick<ManagedPortfolioProject, "id" | "name" | "description" | "isPublished"> & { poster: string };
+export type ManagedPortfolioSummary = Pick<ManagedPortfolioProject, "id" | "name" | "description" | "startMonth" | "endMonth" | "isCompleted" | "isPublished"> & { poster: string };
 
 function toProject(record: PortfolioProjectRecord): ManagedPortfolioProject {
   return {
     id: record.id, name: record.name, kind: record.kind === "mobile" ? "mobile" : "web", description: record.description, stack: record.stack, href: record.href,
-    isPublished: record.isPublished,
+    isCompleted: record.isCompleted ?? true, isPublished: record.isPublished,
+    startMonth: record.startMonth, endMonth: record.endMonth,
     media: { poster: record.poster, video: record.video ?? undefined, frames: record.frames.map((frame) => ({ label: frame.label, src: frame.src, galleryPoster: frame.galleryPoster ?? undefined })) },
     highlights: record.highlights.map(({ title, description, type, solution, result }) => ({
       title, description, type: type === "problem" ? "problem" : "feature",
@@ -46,10 +47,13 @@ export async function getManagedPortfolioProject(id: string): Promise<ManagedPor
 export async function getManagedPortfolioSummaries(): Promise<ManagedPortfolioSummary[]> {
   const persisted = await db.portfolioProjectRecord.findMany({
     orderBy: { createdAt: "desc" },
-    select: { id: true, name: true, description: true, poster: true, isPublished: true },
+    select: { id: true, name: true, description: true, poster: true, startMonth: true, endMonth: true, isCompleted: true, isPublished: true },
   });
-  const summaries = new Map<string, ManagedPortfolioSummary>(getDemoProjects().map(({ id, name, description, media }) => [id, { id, name, description, poster: media.poster, isPublished: true }]));
-  for (const record of persisted) summaries.set(record.id, record);
+  const summaries = new Map<string, ManagedPortfolioSummary>(getDemoProjects().map(
+    ({ id, name, description, media, startMonth, endMonth, isCompleted }) =>
+      [id, { id, name, description, poster: media.poster, startMonth, endMonth, isCompleted, isPublished: true }]
+  ));
+  for (const record of persisted) summaries.set(record.id, { ...record, isCompleted: record.isCompleted ?? true });
   return [...summaries.values()];
 }
 
@@ -63,7 +67,7 @@ const getCachedPublicPortfolioPage = unstable_cache(async (cursor: string | null
   ]);
   const data = records.slice(0, PORTFOLIO_PAGE_SIZE).map(toProject);
   return { data, total, nextCursor: records.length > PORTFOLIO_PAGE_SIZE ? data[data.length - 1].id : null };
-}, ["portfolio-page:v2"], { revalidate: 300, tags: [PORTFOLIO_CACHE_TAG] });
+}, ["portfolio-page:v3"], { revalidate: 300, tags: [PORTFOLIO_CACHE_TAG] });
 
 /** 공개 첫 페이지 및 다음 커서의 묶음을 반환한다. 로컬 데모에서만 정적 예시와 저장본을 병합한다. */
 export async function getPublicPortfolioPage(cursor: string | null = null): Promise<PortfolioPageData> {
@@ -79,7 +83,7 @@ export async function getPublicPortfolioPage(cursor: string | null = null): Prom
 const getCachedPublicPortfolioProject = unstable_cache(async (id: string): Promise<PortfolioProject | null> => {
   const record = await db.portfolioProjectRecord.findUnique({ where: { id } });
   return record?.isPublished ? toProject(record) : null;
-}, ["portfolio-detail:v2"], { revalidate: 300, tags: [PORTFOLIO_CACHE_TAG] });
+}, ["portfolio-detail:v3"], { revalidate: 300, tags: [PORTFOLIO_CACHE_TAG] });
 
 export async function getPublicPortfolioProject(id: string): Promise<PortfolioProject | null> {
   if (process.env.NEXT_PUBLIC_DEMO !== "true") return getCachedPublicPortfolioProject(id);
@@ -100,13 +104,27 @@ function validateHostedMedia(input: PortfolioInput, existing: PortfolioProjectRe
   }
 }
 
+/** 기간을 생략한 이전 편집기에서 상태만 바꾸면 새 상태와 맞지 않는 기간 정보만 지운다. */
+function periodForSave(input: PortfolioInput, existing: PortfolioProjectRecord | null) {
+  if (input.startMonth !== undefined) return { startMonth: input.startMonth, endMonth: input.endMonth };
+  if (input.isCompleted === false) return { endMonth: null };
+  if (input.isCompleted && existing?.startMonth && !existing.endMonth) return { startMonth: null };
+  return {};
+}
+
 /** 검증된 폼을 저장한다. 존재하지 않는 임의 수정 ID는 생성하지 않는다. */
 export async function savePortfolioProject(id: string, input: PortfolioInput, editing: boolean) {
   const demoProject = editing && getDemoProjects().some((project) => project.id === id);
-  const existing = editing && !demoProject ? await db.portfolioProjectRecord.findUnique({ where: { id } }) : null;
+  const existing = editing ? await db.portfolioProjectRecord.findUnique({ where: { id } }) : null;
   if (editing && !demoProject && !existing) return null;
   validateHostedMedia(input, existing);
-  const data = { name: input.name, kind: input.kind, description: input.description, stack: input.stack, href: input.href, poster: input.media.poster, video: input.media.video ?? null, frames: input.media.frames, highlights: input.highlights, isPublished: input.isPublished };
+  const data = {
+    name: input.name, kind: input.kind, description: input.description, stack: input.stack, href: input.href,
+    poster: input.media.poster, video: input.media.video ?? null, frames: input.media.frames, highlights: input.highlights,
+    isPublished: input.isPublished,
+    ...periodForSave(input, existing),
+    ...(input.isCompleted !== undefined ? { isCompleted: input.isCompleted } : {}),
+  };
   try {
     // 정적 데모만 처음 수정할 때 생성하며, 실제 프로젝트의 수정은 삭제된 레코드를 되살리지 않는다.
     const saved = demoProject

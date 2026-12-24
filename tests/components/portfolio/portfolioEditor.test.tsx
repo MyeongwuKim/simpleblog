@@ -46,13 +46,15 @@ test("주요 기능과 문제 해결은 개별 추가 버튼으로 생성하고 
 });
 
 test("기존 혼합 데이터를 각 섹션에서 수정한 뒤 원래 유형과 함께 저장한다", async () => {
-  const project = { id: "demo", name: "테스트", kind: "web" as const, description: "소개", stack: [], href: "", isPublished: true, media: { poster: "/portfolio/simpleblog/posts.webp", frames: [] }, highlights: [
+  const project = { id: "demo", name: "테스트", kind: "web" as const, description: "소개", stack: [], href: "", isPublished: true, isCompleted: true, media: { poster: "/portfolio/simpleblog/posts.webp", frames: [] }, highlights: [
     { type: "problem" as const, title: "문제", description: "발생", solution: "해결" },
     { title: "기존 기능", description: "설명" },
   ] };
   const fetchMock = jest.spyOn(global, "fetch").mockResolvedValue({ ok: true, json: async () => ({ ok: true }) } as Response);
   try {
     render(<QueryClientProvider client={new QueryClient()}><PortfolioEditor project={project} /></QueryClientProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "진행 상태: 완료" }));
+    fireEvent.click(await screen.findByText("진행 중"));
     const feature = within(screen.getByRole("region", { name: "주요 기능" }));
     const problem = within(screen.getByRole("region", { name: "문제 해결" }));
     expect(feature.getByRole("textbox", { name: "기능 이름" })).toHaveValue("기존 기능");
@@ -62,6 +64,7 @@ test("기존 혼합 데이터를 각 섹션에서 수정한 뒤 원래 유형과
     fireEvent.click(screen.getByRole("button", { name: "수정 저장" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     const body = JSON.parse(fetchMock.mock.calls[0][1]?.body as string);
+    expect(body.project).toMatchObject({ isCompleted: false, isPublished: true });
     expect(body.project.highlights).toEqual([{ ...project.highlights[0], solution: "수정된 해결" }, { ...project.highlights[1], title: "수정된 기능" }]);
   } finally { fetchMock.mockRestore(); }
 });
@@ -84,7 +87,7 @@ test("필수 입력 누락은 브라우저 팝업 대신 인라인으로 표시�
 });
 
 test("이미 올린 프리뷰를 대표로 지정하면 이전 대표 이미지가 프리뷰에 남는다", () => {
-  const project = { id: "demo", name: "테스트", kind: "web" as const, description: "소개", stack: [], href: "", isPublished: true, highlights: [], media: { poster: "/portfolio/simpleblog/posts.webp", frames: [{ label: "컬렉션", src: "/portfolio/simpleblog/collections.webp" }, { label: "작성", src: "/portfolio/simpleblog/writing.webp" }] } };
+  const project = { id: "demo", name: "테스트", kind: "web" as const, description: "소개", stack: [], href: "", isPublished: true, isCompleted: true, highlights: [], media: { poster: "/portfolio/simpleblog/posts.webp", frames: [{ label: "컬렉션", src: "/portfolio/simpleblog/collections.webp" }, { label: "작성", src: "/portfolio/simpleblog/writing.webp" }] } };
   render(<QueryClientProvider client={new QueryClient()}><PortfolioEditor project={project} /></QueryClientProvider>);
   fireEvent.click(screen.getAllByRole("button", { name: "대표 이미지로 지정" })[0]);
   expect(screen.getByRole("img", { name: "대표 이미지 미리보기" })).toHaveAttribute("src", expect.stringContaining(project.media.frames[0].src));

@@ -116,6 +116,11 @@ model PortfolioProjectRecord {
   video       String?
   frames      PortfolioScreen[]
   highlights  PortfolioHighlight[]
+  /// 상태 정보가 없는 기존 프로젝트는 완료로 표시한다.
+  isCompleted Boolean              @default(true)
+  /// 선택한 프로젝트 기간을 YYYY-MM 형식으로 보관한다. 진행 중이면 종료 월은 비워 둔다.
+  startMonth  String?
+  endMonth    String?
   isPublished Boolean              @default(true)
   createdAt   DateTime             @default(now())
   updatedAt   DateTime             @updatedAt

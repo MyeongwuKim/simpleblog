@@ -1,6 +1,10 @@
 import type { PortfolioProject } from "../projects";
 
-export type PortfolioInput = Omit<PortfolioProject, "id"> & { isPublished: boolean };
+export type PortfolioInput = Omit<PortfolioProject, "id" | "isCompleted"> & {
+  isPublished: boolean;
+  /** 이전 편집기가 진행 상태를 보내지 않으면 저장된 값을 유지한다. */
+  isCompleted?: boolean;
+};
 export const MAX_PORTFOLIO_FRAMES = 6;
 export const MAX_PORTFOLIO_HIGHLIGHTS = 8;
 export const MAX_PORTFOLIO_IMAGE_BYTES = 4 * 1024 * 1024;
@@ -37,11 +41,35 @@ function link(value: unknown, label: string) {
   throw new PortfolioValidationError(`${label}: HTTPS 주소를 입력해 주세요.`);
 }
 
+function parseMonth(value: unknown) {
+  if (value == null) return null;
+  if (typeof value !== "string" || !/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(value)) {
+    throw new PortfolioValidationError("프로젝트 기간을 YYYY-MM 형식으로 입력해 주세요.");
+  }
+  return value;
+}
+
+/** 두 필드가 모두 생략되면 이전 편집기의 요청으로 보고, 명시적인 null은 기간 삭제로 처리한다. */
+function parsePeriod(input: Record<string, unknown>) {
+  if (input.startMonth === undefined && input.endMonth === undefined) return {};
+  const startMonth = parseMonth(input.startMonth);
+  const endMonth = parseMonth(input.endMonth);
+  if (startMonth || endMonth) {
+    if (input.isCompleted === undefined) throw new PortfolioValidationError("진행 상태를 선택해 주세요.");
+    if (!startMonth) throw new PortfolioValidationError("시작 월을 선택해 주세요.");
+    if (input.isCompleted && !endMonth) throw new PortfolioValidationError("종료 월을 선택해 주세요.");
+    if (!input.isCompleted && endMonth) throw new PortfolioValidationError("진행 중인 프로젝트에는 종료 월을 입력할 수 없습니다.");
+    if (endMonth && endMonth < startMonth) throw new PortfolioValidationError("종료 월은 시작 월보다 빠를 수 없습니다.");
+  }
+  return { startMonth, endMonth };
+}
+
 /** 요청 본문을 실제 전시 데이터로 검증·정규화한다. 임의 ID나 실행 가능한 URL은 저장하지 않는다. */
 export function parsePortfolioInput(value: unknown, isDemo = false): PortfolioInput {
   const input = record(value);
   const media = record(input.media);
   if (input.kind !== "web" && input.kind !== "mobile") throw new PortfolioValidationError("프로젝트 유형을 선택해 주세요.");
+  if (input.isCompleted !== undefined && typeof input.isCompleted !== "boolean") throw new PortfolioValidationError("진행 상태를 선택해 주세요.");
   if (typeof input.isPublished !== "boolean") throw new PortfolioValidationError("공개 여부를 선택해 주세요.");
   if (!Array.isArray(input.stack) || input.stack.length > 12) throw new PortfolioValidationError("기술 스택은 최대 12개입니다.");
   if (!Array.isArray(media.frames) || media.frames.length > MAX_PORTFOLIO_FRAMES) throw new PortfolioValidationError("상세 화면은 최대 6개입니다.");
@@ -50,6 +78,8 @@ export function parsePortfolioInput(value: unknown, isDemo = false): PortfolioIn
   if (video && !httpsUrl(video) && !localAsset(video)) throw new PortfolioValidationError("영상은 HTTPS 주소를 입력해 주세요.");
   return {
     name: text(input.name, "프로젝트 이름", 80), kind: input.kind,
+    isCompleted: input.isCompleted,
+    ...parsePeriod(input),
     description: text(input.description, "프로젝트 소개", 1500),
     stack: [...new Set(input.stack.map((item) => text(item, "기술 스택", 40)))],
     href: link(input.href, "서비스 주소"), isPublished: input.isPublished,

@@ -53,11 +53,75 @@ test("프로젝트를 등록하고 실행 가능한 링크를 거부한다", asy
   mockCreate.mockImplementation(({ data }) => Promise.resolve(data));
   const result = await save(request({ project }));
   expect(result.status).toBe(201);
-  expect((await result.json()).data).toMatchObject({ name: project.name, isPublished: true });
+  expect((await result.json()).data).toMatchObject({ name: project.name, isPublished: true, isCompleted: true });
   expect(mockCreate).toHaveBeenCalledTimes(1);
   expect(revalidateTag).toHaveBeenCalledWith(PORTFOLIO_CACHE_TAG);
   expect((await save(request({ project: { ...project, href: "javascript:alert(1)" } }))).status).toBe(400);
   expect(mockCreate).toHaveBeenCalledTimes(1);
+});
+
+test("진행 상태는 공개 여부와 별개로 저장하며 잘못된 값은 거부한다", async () => {
+  mockCreate.mockImplementationOnce(({ data }) => Promise.resolve(data));
+  const result = await save(request({ project: { ...project, isCompleted: false } }));
+  expect((await result.json()).data).toMatchObject({ isPublished: true, isCompleted: false });
+  expect((await save(request({ project: { ...project, isCompleted: "false" } }))).status).toBe(400);
+  expect(mockCreate).toHaveBeenCalledTimes(1);
+});
+
+test("진행 중인 프로젝트는 이전 편집기로 수정해도 상태가 유지되며 완료로 변경할 수 있다", async () => {
+  const id = "ab5f978c-65d4-48ed-a99c-707d54082afe";
+  const existing = { ...dbRecord(id, true), isCompleted: false, startMonth: "2025-01", endMonth: null };
+  mockFindUnique.mockResolvedValue(existing);
+  mockUpdate.mockImplementation(({ data }) => Promise.resolve({ ...existing, ...data }));
+  const unchanged = await save(request({ id, project }));
+  expect((await unchanged.json()).data.isCompleted).toBe(false);
+  const completed = await save(request({ id, project: { ...project, isCompleted: true } }));
+  expect((await completed.json()).data).toMatchObject({ isCompleted: true, startMonth: null, endMonth: null });
+});
+
+test.each([
+  { isCompleted: true, startMonth: "2025-01", endMonth: "2025-01" },
+  { isCompleted: true, startMonth: "2025-12", endMonth: "2026-03" },
+  { isCompleted: false, startMonth: "2025-12", endMonth: null },
+  { isCompleted: false, startMonth: null, endMonth: null },
+])("상태에 맞는 기간을 등록하고 공개 목록과 상세에서 반환한다 %j", async (period) => {
+  mockCreate.mockImplementationOnce(({ data }) => Promise.resolve(data));
+  const result = await save(request({ project: { ...project, ...period } }));
+  expect((await result.json()).data).toMatchObject(period);
+  const record = { ...dbRecord("visible", true), ...period };
+  mockFindMany.mockResolvedValueOnce([record]);
+  mockFindUnique.mockResolvedValueOnce(record);
+  expect((await getPublicPortfolioPage()).data[0]).toMatchObject(period);
+  expect(await getPublicPortfolioProject("visible")).toMatchObject(period);
+});
+
+test.each([
+  { startMonth: "2025-01", endMonth: "2025-02" },
+  { isCompleted: true, startMonth: null, endMonth: "2025-01" },
+  { isCompleted: true, startMonth: "2025-01", endMonth: null },
+  { isCompleted: true, startMonth: "2026-01", endMonth: "2025-12" },
+  { isCompleted: false, startMonth: "2025-01", endMonth: "2025-02" },
+  { isCompleted: false, startMonth: "2025-13" },
+  { isCompleted: false, startMonth: "2025-1" },
+  { isCompleted: false, startMonth: "0000-01" },
+  { isCompleted: false, startMonth: 202501 },
+])("잘못된 프로젝트 기간은 저장하지 않는다 %j", async (period) => {
+  expect((await save(request({ project: { ...project, ...period } }))).status).toBe(400);
+  expect(mockCreate).not.toHaveBeenCalled();
+});
+
+test("이전 편집기는 상태에 맞는 기간을 보존하고 새 편집기는 기간을 삭제할 수 있다", async () => {
+  const id = "ab5f978c-65d4-48ed-a99c-707d54082afe";
+  const period = { startMonth: "2025-01", endMonth: "2025-05" };
+  const existing = { ...dbRecord(id, true), isCompleted: true, ...period };
+  mockFindUnique.mockResolvedValue(existing);
+  mockUpdate.mockImplementation(({ data }) => Promise.resolve({ ...existing, ...data }));
+  const unchanged = await save(request({ id, project: { ...project, isCompleted: true } }));
+  expect((await unchanged.json()).data).toMatchObject(period);
+  const ongoing = await save(request({ id, project: { ...project, isCompleted: false } }));
+  expect((await ongoing.json()).data).toMatchObject({ startMonth: period.startMonth, endMonth: null });
+  const cleared = await save(request({ id, project: { ...project, isCompleted: true, startMonth: null, endMonth: null } }));
+  expect((await cleared.json()).data).toMatchObject({ startMonth: null, endMonth: null });
 });
 
 test("운영 신규 프로젝트는 Cloudflare에 업로드된 대표·상세 이미지만 저장한다", async () => {
@@ -118,10 +182,10 @@ test("운영 DB가 비어 있으면 공개 및 관리 목록에 예시를 표시
 });
 
 test("관리 목록에서는 편집 데이터 대신 카드에 필요한 필드만 읽는다", async () => {
-  const summary = { id: "project", name: "저장된 프로젝트", description: "설명", poster: "/portfolio/simpleblog/posts.webp", isPublished: false };
+  const summary = { id: "project", name: "저장된 프로젝트", description: "설명", poster: "/portfolio/simpleblog/posts.webp", startMonth: "2025-10", endMonth: null, isCompleted: false, isPublished: false };
   mockFindMany.mockResolvedValue([summary]);
   expect(await getManagedPortfolioSummaries()).toEqual([summary]);
-  expect(mockFindMany).toHaveBeenCalledWith({ orderBy: { createdAt: "desc" }, select: { id: true, name: true, description: true, poster: true, isPublished: true } });
+  expect(mockFindMany).toHaveBeenCalledWith({ orderBy: { createdAt: "desc" }, select: { id: true, name: true, description: true, poster: true, startMonth: true, endMonth: true, isCompleted: true, isPublished: true } });
 });
 
 test("운영에서는 실제 저장된 프로젝트의 공개 상태만 반영한다", async () => {
@@ -161,7 +225,7 @@ test("공개 API는 여섯 건씩 조회하고 다음 페이지는 마지막 커
 test("첫 페이지 밖의 상세 주소는 공개된 한 건만 조회한다", async () => {
   mockFindUnique.mockResolvedValueOnce(dbRecord("hidden", false)).mockResolvedValueOnce(dbRecord("visible", true));
   expect(await getPublicPortfolioProject("hidden")).toBeNull();
-  expect(await getPublicPortfolioProject("visible")).toMatchObject({ id: "visible" });
+  expect(await getPublicPortfolioProject("visible")).toMatchObject({ id: "visible", isCompleted: true });
 });
 
 test("데모에서 실제 이미지 파일을 반환하고 SVG 파일은 거부한다", async () => {

@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import ProjectPeriod from "./projectPeriod";
+import ProjectStatus from "./projectStatus";
+import { useEffect, useId, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
 import { FiArrowUpRight } from "react-icons/fi";
 import { getProjectPreviewImages, type PortfolioGalleryEntry } from "../projects";
@@ -16,6 +18,7 @@ interface CompactGalleryProps {
 
 /** 한두 프로젝트는 큰 미리보기와 소개를 함께 전시한다. 그 외에는 표지 카드만 배치하며 좁은 화면에서 스크롤 위치로 선택을 동기화한다. */
 export default function CompactPortfolioGallery({ entries, activeIndex, navigateTo, onActiveChange, onOpen }: CompactGalleryProps) {
+  const statusId = useId();
   const trackRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const scrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -55,7 +58,7 @@ export default function CompactPortfolioGallery({ entries, activeIndex, navigate
     {entries.map((entry, index) => (
       <button key={entry.project.id} ref={(node) => { cardRefs.current[index] = node; }}
         type="button" className="studio-compact-card" data-active={activeIndex === index}
-        aria-label={`${entry.text} 상세 보기`} aria-haspopup="dialog"
+        aria-label={`${entry.text} 상세 보기`} aria-describedby={`${statusId}-${index}`} aria-haspopup="dialog"
         onPointerEnter={(event) => { if (event.pointerType === "mouse" || event.pointerType === "pen") setPreviewId(entry.project.id); }}
         onPointerLeave={() => setPreviewId(null)}
         onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) { onActiveChange(index); setPreviewId(entry.project.id); } }}
@@ -63,13 +66,14 @@ export default function CompactPortfolioGallery({ entries, activeIndex, navigate
         onClick={() => { setPreviewId(null); onActiveChange(index); onOpen(entry); }}>
         <div className="studio-compact-card-image"><PortfolioPreviewImages images={getProjectPreviewImages(entry.project, !featured)} alt={entry.alt} active={previewId === entry.project.id} /></div>
         {featured ? <span className="studio-compact-card-info">
-          <span className="studio-compact-card-title">{entry.text}</span>
+          <span className="studio-compact-card-title">{entry.text} <ProjectStatus id={`${statusId}-${index}`} isCompleted={entry.project.isCompleted} /></span>
+          <ProjectPeriod project={entry.project} />
           <span className="studio-compact-card-description">{entry.project.description}</span>
           <span className="studio-compact-card-meta">
             <span>{[entry.project.kind === "web" ? "웹 프로젝트" : "모바일 프로젝트", ...entry.project.stack.slice(0, 3)].join(" · ")}</span>
             <span className="studio-compact-card-link">상세 보기 <FiArrowUpRight aria-hidden="true" /></span>
           </span>
-        </span> : <span className="studio-compact-card-title">{entry.text}</span>}
+        </span> : <><span className="studio-compact-card-title">{entry.text} <ProjectStatus id={`${statusId}-${index}`} isCompleted={entry.project.isCompleted} /></span><ProjectPeriod project={entry.project} /></>}
       </button>
     ))}
   </div>;

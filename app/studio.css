@@ -521,6 +521,15 @@
 .portfolio-manager-copy { flex: 1; min-width: 0; }
 .portfolio-manager-copy h2 { font-size: 20px; font-weight: 650; margin-top: 5px; overflow-wrap: anywhere; }
 .portfolio-manager-copy p { font-size: 13px; color: var(--color-text2); margin-top: 5px; line-height: 1.7; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.portfolio-dates { display: block; margin-top: 5px; font-size: 13px; line-height: 1.5; color: var(--color-text2); font-variant-numeric: tabular-nums; }
+.studio-gallery-stage .portfolio-dates { margin: 0; color: #c2c7dd; font-weight: 500; }
+.portfolio-status, .studio-gallery-current .portfolio-status {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; vertical-align: middle;
+  border-radius: 999px; background: #fff1d6; color: #854506; font-size: 11px; font-weight: 600;
+  line-height: 1.45; letter-spacing: normal; white-space: nowrap;
+}
+.portfolio-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.portfolio-status[data-completed="true"] { background: #dcf6e9; color: #116447; }
 .portfolio-publication { display: inline-flex; padding: 3px 8px; border-radius: 5px; background: var(--color-background2); color: var(--color-text2); font-size: 11px; font-weight: 600; }
 .portfolio-publication[data-published="true"] { background: var(--archive-paper); color: var(--color-text5); }
 .portfolio-manager-view { display: inline-flex; align-items: center; gap: 6px; margin-top: 19px; min-height: 44px; color: var(--color-text5); font-size: 13px; }
@@ -528,7 +537,7 @@
 .portfolio-editor label { display: flex; flex-direction: column; gap: 8px; font-size: 13px; font-weight: 550; color: var(--color-text2); min-width: 0; }
 .portfolio-editor textarea { resize: vertical; }
 .portfolio-editor small, .portfolio-file-name, .portfolio-editor-empty { font-size: 12px; font-weight: 400; color: var(--color-text2); line-height: 1.5; overflow-wrap: anywhere; }
-.portfolio-editor-fields { display: grid; grid-template-columns: minmax(0,1.5fr) minmax(0,1fr); gap: 18px; }
+.portfolio-editor-fields { display: grid; grid-template-columns: minmax(0,1.5fr) repeat(2, minmax(0,1fr)); gap: 18px; }
 .portfolio-editor-wide { grid-column: 1/-1; }
 .portfolio-editor-image-field { display: grid; grid-template-columns: minmax(0,190px) minmax(0,1fr); gap: 16px; align-items: center; }
 .portfolio-editor-image-preview { aspect-ratio: 16/10; display: grid; place-items: center; border: 1px solid var(--color-border1); border-radius: 9px; overflow: hidden; background: var(--archive-paper); color: var(--color-text5); }

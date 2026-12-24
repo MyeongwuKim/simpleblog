@@ -15,6 +15,7 @@ import type { PortfolioHighlight } from "../projects";
 import type { ManagedPortfolioProject } from "../_lib/projectRepository";
 import { MAX_PORTFOLIO_FRAMES, MAX_PORTFOLIO_HIGHLIGHTS, parsePortfolioInput, type PortfolioInput } from "../_lib/projectInput";
 import type { PortfolioImageDraft, PortfolioScreenDraft } from "../_lib/portfolioMediaDraft";
+import PortfolioPeriodFields from "./portfolioPeriodFields";
 import PortfolioImageField from "./portfolioImageField";
 import PortfolioRequiredField from "./portfolioRequiredField";
 import PortfolioHighlightSection from "./portfolioHighlightSection";
@@ -30,6 +31,11 @@ export default function PortfolioEditor({ project, returnToDetail = false }: { p
   const returnUrl = project && returnToDetail && project.isPublished ? `/portfolio?project=${project.id}` : "/portfolio/manage";
   const [name, setName] = useState(project?.name ?? "");
   const [kind, setKind] = useState<"web" | "mobile">(project?.kind ?? "web");
+  const [isCompleted, setCompleted] = useState(project?.isCompleted ?? true);
+  const [period, setPeriod] = useState({
+    startMonth: project?.startMonth ?? null,
+    endMonth: project?.endMonth ?? null,
+  });
   const [description, setDescription] = useState(project?.description ?? "");
   const [stack, setStack] = useState(project?.stack ?? []);
   const [href, setHref] = useState(project?.href ?? "");
@@ -44,14 +50,15 @@ export default function PortfolioEditor({ project, returnToDetail = false }: { p
   const [validationAttempts, setValidationAttempts] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
   const requiredError = (missing: boolean, message: string) => validationAttempts > 0 && missing ? message : undefined;
-  const hasMissingFields = !name.trim() || !description.trim() || (!poster.url && !poster.file)
+  const missingEnd = isCompleted && !!period.startMonth && !period.endMonth;
+  const hasMissingFields = missingEnd || !name.trim() || !description.trim() || (!poster.url && !poster.file)
     || frames.some((frame) => !frame.label.trim() || (!frame.url && !frame.file))
     || highlights.some((item) => !item.title.trim() || !item.description.trim() || (item.type === "problem" && !item.solution?.trim()));
 
   // 등록 시도 후 첫 번째 누락 입력으로 이동하며, 수정 중에는 오류를 실시간으로 해제한다.
   useLayoutEffect(() => {
     if (!validationAttempts) return;
-    const first = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    const first = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid="true"]');
     first?.focus({ preventScroll: true });
     first?.scrollIntoView?.({ block: "center", behavior: "instant" });
   }, [validationAttempts]);
@@ -69,7 +76,8 @@ export default function PortfolioEditor({ project, returnToDetail = false }: { p
   }, [frames.length, highlights.length]);
 
   function buildInput(cover: string, screens: PortfolioScreenDraft[]): PortfolioInput {
-    return { name, kind, description, stack, href, isPublished,
+    return { name, kind, isCompleted, startMonth: period.startMonth, endMonth: isCompleted ? period.endMonth : null,
+      description, stack, href, isPublished,
       media: { poster: cover, video: project?.media.video, frames: screens.map(({ label, url, galleryPoster }) => ({ label, src: url, galleryPoster })) }, highlights };
   }
 
@@ -142,6 +150,13 @@ export default function PortfolioEditor({ project, returnToDetail = false }: { p
         <div className="portfolio-editor-fields">
           <PortfolioRequiredField error={requiredError(!name.trim(), "프로젝트 이름을 입력해 주세요.")} label="프로젝트 이름" size="sm" type="text" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required placeholder="예: 북마크블로그" />
           <div className="portfolio-editor-choice"><DropdownBox fieldLabel="유형" value={kind} disabled={busy} items={[{ content: "웹 프로젝트", value: "web" }, { content: "모바일 프로젝트", value: "mobile" }]} clickEvt={(value) => setKind(value === "mobile" ? "mobile" : "web")} /></div>
+          <div className="portfolio-editor-choice">
+            <DropdownBox fieldLabel="진행 상태" value={isCompleted ? "completed" : "ongoing"} disabled={busy}
+              items={[{ content: "완료", value: "completed" }, { content: "진행 중", value: "ongoing" }]}
+              clickEvt={(value) => setCompleted(value === "completed")} />
+          </div>
+          <PortfolioPeriodFields period={period} onChange={setPeriod} isCompleted={isCompleted}
+            error={requiredError(missingEnd, "종료 월을 선택하거나 시작 월을 지워 주세요.")} />
           <PortfolioRequiredField multiline error={requiredError(!description.trim(), "프로젝트 소개를 입력해 주세요.")} className="portfolio-editor-wide" label="프로젝트 소개" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={1500} rows={4} required placeholder="무엇을 만들었고 어떤 문제를 해결했나요?" />
           <div className="portfolio-editor-wide portfolio-editor-choice"><TagInput showLabel tags={stack} callback={setStack} label="기술 스택" placeholder="예: Next.js" splitOnSpace maxTags={12} maxTagLength={40} suggestionsEnabled={false} /><small>쉼표 · 스페이스바 · Enter로 태그 추가 · 최대 12개</small></div>
           <InputField className="portfolio-editor-wide" label="서비스 또는 저장소 주소 (선택)" size="sm" type="text" value={href} onChange={(e) => setHref(e.target.value)} placeholder="https://…" />
@@ -154,7 +169,7 @@ export default function PortfolioEditor({ project, returnToDetail = false }: { p
           <FiUpload aria-hidden="true" /><strong>이미지를 끌어 놓거나 여러 장 선택</strong><small>첫 이미지는 대표 이미지로 자동 지정 (미등록 시) · 이후 최대 6장</small>
           <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="프리뷰 이미지 여러 장 선택" multiple disabled={busy || (frames.length >= MAX_PORTFOLIO_FRAMES && Boolean(poster.url || poster.file))} onChange={(event) => { addImages(Array.from(event.currentTarget.files ?? [])); event.currentTarget.value = ""; }} />
         </label>
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={reorderFrames}>
+        <DndContext id="portfolio-frames" sensors={sensors} collisionDetection={closestCenter} onDragEnd={reorderFrames}>
           <SortableContext items={frames.map((frame) => frame.draftId!)} strategy={verticalListSortingStrategy}>
             {frames.map((frame, index) => <PortfolioSortableFrame key={frame.draftId} id={frame.draftId!} index={index} disabled={busy} canPromote={!!(frame.url || frame.file)} onPromote={() => promoteFrame(index)} onRemove={() => setFrames((previous) => previous.filter((item) => item.draftId !== frame.draftId))}>
               <PortfolioRequiredField error={requiredError(!frame.label.trim(), "화면 이름을 입력해 주세요.")} label="화면 이름" size="sm" type="text" value={frame.label} onChange={(e) => setFrames((previous) => previous.map((item) => item.draftId === frame.draftId ? { ...item, label: e.target.value } : item))} maxLength={80} required />

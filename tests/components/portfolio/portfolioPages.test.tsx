@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import usePortfolioPages from "@/app/portfolio/_lib/usePortfolioPages";
 import PortfolioCircularGallery from "@/app/portfolio/_components/portfolioCircularGallery";
+import CompactPortfolioGallery from "@/app/portfolio/_components/compactPortfolioGallery";
 import { getPortfolioGalleryEntries, portfolioProjects } from "@/app/portfolio/projects";
 
 jest.mock("next/dynamic", () => ({ __esModule: true, default: () => () => <div data-testid="gallery-renderer" /> }));
@@ -24,6 +25,16 @@ test("SSR 첫 묶음을 다시 조회하지 않고 다음 커서의 카드만 �
     expect(result.current.hasMore).toBe(false);
     unmount();
   } finally { fetchMock.mockRestore(); client.clear(); }
+});
+
+test("갤러리 카드마다 해당 프로젝트의 완료 또는 진행 중 상태를 표시한다", () => {
+  const entries = getPortfolioGalleryEntries([
+    { ...projects[0], isCompleted: true },
+    { ...projects[1], isCompleted: false },
+  ]);
+  render(<CompactPortfolioGallery entries={entries} activeIndex={0} onActiveChange={jest.fn()} onOpen={jest.fn()} />);
+  expect(screen.getByRole("button", { name: /프로젝트 1/ })).toHaveTextContent("완료");
+  expect(screen.getByRole("button", { name: /프로젝트 2/ })).toHaveTextContent("진행 중");
 });
 
 test("갤러리 끝에 가까워지면 요청하고 응답을 기다리는 동안 오른쪽에 표시한다", () => {

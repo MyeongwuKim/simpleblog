@@ -11,6 +11,10 @@ export type PortfolioProject = {
   id: string;
   name: string;
   kind: "web" | "mobile";
+  isCompleted: boolean;
+  /** 연월만 저장한다. 기간을 입력하지 않았거나 진행 중인 경우 종료 월이 없다. */
+  startMonth?: string | null;
+  endMonth?: string | null;
   description: string;
   stack: string[];
   href: string;
@@ -25,6 +29,7 @@ export const portfolioProjects: PortfolioProject[] = [
     id: "simpleblog",
     name: "북마크블로그",
     kind: "web",
+    isCompleted: true,
     description: "개발 과정과 트러블슈팅을 기록하고, 주제별로 모아 다시 읽는 개인 개발 블로그.",
     stack: ["Next.js", "TypeScript", "React Query", "Prisma", "MongoDB"],
     href: "/",

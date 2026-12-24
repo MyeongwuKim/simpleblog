@@ -1,5 +1,7 @@
 "use client";
 
+import ProjectPeriod from "./projectPeriod";
+import ProjectStatus from "./projectStatus";
 import { useMemo, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { FiArrowUpRight } from "react-icons/fi";
@@ -27,8 +29,9 @@ export default function ProjectCard({ project, priority, onOpen }: ProjectCardPr
         onCoverLoad={(width, height) => { if (width > 0 && height > 0) setCoverRatio(Math.max(.8, Math.min(2, width / height))); }} /></div>
       <div className="portfolio-card-copy">
         <div>
-          <p className="portfolio-card-kind">{project.kind === "web" ? "웹 프로젝트" : "모바일 프로젝트"}</p>
+          <p className="portfolio-card-kind">{project.kind === "web" ? "웹 프로젝트" : "모바일 프로젝트"} <ProjectStatus isCompleted={project.isCompleted} /></p>
           <h2>{project.name}</h2>
+          <ProjectPeriod project={project} />
           <p className="portfolio-card-description">{project.description}</p>
           <ul className="portfolio-card-technologies" aria-label="기술 스택">{project.stack.slice(0, 3).map((item) => <li key={item}>{item}</li>)}</ul>
         </div>
