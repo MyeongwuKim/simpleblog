@@ -18,7 +18,10 @@ export const tools=[
   {name:"create_draft",description:"새 글을 반드시 임시글로 저장합니다. 사용자 요청에 따라 제목, Markdown, 태그를 저장하며 공개하지 않습니다. 기존 slug와 충돌하면 실패합니다.",inputSchema:schema({title:titleSchema,content:textSchema,slug:{...string,maxLength:150},tags:{type:"array",items:{...string,maxLength:40},minItems:1,maxItems:10},preview:description},["title","content","slug","tags"]),annotations:{...writeAnnotations,destructiveHint:false}},
   {name:"update_post",description:"기존 글의 제목/Markdown/요약만 수정합니다. 태그·이미지 연결·컬렉션·slug·공개 여부는 유지합니다. 공개 글은 사용자가 내용을 확인하고 명시적으로 수정 승인한 경우에만 confirm_public_update=true를 사용하세요.",inputSchema:schema({post_id:idSchema,expected_updated_at:dateSchema,title:titleSchema,content:textSchema,preview:description,confirm_public_update:{type:"boolean",default:false}},["post_id","expected_updated_at"]),annotations:writeAnnotations},
   {name:"publish_draft",description:"임시글을 실제 블로그에 공개 발행합니다. 사용자에게 글 내용을 보여주고 해당 글 발행에 대한 명시적인 승인을 받은 경우만 confirm_publish=true로 호출하세요. 먼저 get_post로 최신 상태를 확인하세요.",inputSchema:schema({post_id:idSchema,expected_updated_at:dateSchema,confirm_publish:{type:"boolean",const:true}},["post_id","expected_updated_at","confirm_publish"]),annotations:writeAnnotations}
-];
+].map(tool=>{
+  const securitySchemes=[{type:"oauth2" as const,scopes:tool.annotations.readOnlyHint?["blog:read"]:["blog:read","blog:write"]}];
+  return {...tool,securitySchemes,_meta:{securitySchemes}};
+});
 const summarySelect={id:true,title:true,slug:true,preview:true,isTemp:true,createdAt:true,updatedAt:true,collectionId:true} as const;
 const detailSelect={...summarySelect,content:true,tagIds:true,tag:{select:{body:true}},thumbnail:true} as const;
 type Summary={id:string;slug:string;isTemp:boolean;collectionId:string|null;updatedAt:Date};
