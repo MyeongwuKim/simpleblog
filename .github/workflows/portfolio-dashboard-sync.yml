@@ -1,0 +1,64 @@
+name: Portfolio dashboard sync
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: read
+  statuses: read
+concurrency:
+  group: portfolio-dashboard-${{ github.repository }}
+  cancel-in-progress: true
+jobs:
+  sync:
+    if: github.event.deleted != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SITE_TOKEN: ${{ secrets.PORTFOLIO_SITE_TOKEN }}
+      SITE_URL: ${{ secrets.PORTFOLIO_SITE_URL }}
+    steps:
+      - name: Send latest GitHub activity
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$SITE_TOKEN" ] || [ -z "$SITE_URL" ]; then
+            echo "::notice::Portfolio dashboard secrets are not configured; dashboard sync skipped."
+            exit 0
+          fi
+          export COMMIT_JSON="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA")"
+          export ISSUE_COUNT="$(gh api -X GET search/issues -f "q=repo:$GITHUB_REPOSITORY is:issue is:open" -F per_page=1 --jq '.total_count' || echo null)"
+          # Save the initial observation immediately; if Vercel is still building, update once it changes.
+          last_deployment=""
+          for attempt in {1..10}; do
+            export DEPLOYMENT="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/status" --jq '[.statuses[] | select(.context | ascii_downcase | contains("vercel"))][0].state // "null"' || echo null)"
+            if [ "$DEPLOYMENT" != "$last_deployment" ]; then
+              python3 - <<'PY' > "$RUNNER_TEMP/portfolio.json"
+          import os,json,datetime
+          c=json.loads(os.environ["COMMIT_JSON"])
+          try: issues=int(os.environ["ISSUE_COUNT"])
+          except ValueError: issues=None
+          deployment=os.environ["DEPLOYMENT"]
+          if deployment not in ["success","pending","failure","error"]: deployment=None
+          print(json.dumps({
+            "repository":os.environ["GITHUB_REPOSITORY"],
+            "branch":os.environ["GITHUB_REF_NAME"],
+            "sha":os.environ["GITHUB_SHA"],
+            "message":(c["commit"]["message"].splitlines() or ["No message"])[0][:600],
+            "committedAt":c["commit"]["committer"]["date"],
+            "observedAt":datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00","Z"),
+            "openIssues":issues,
+            "deployment":deployment
+          }))
+          PY
+              # The token is held only as a GitHub Actions secret, never in source or output.
+              curl --fail-with-body --silent --show-error --max-time 25 \
+                -X POST -H "Content-Type: application/json" \
+                -H "OAI-Sites-Authorization: Bearer $SITE_TOKEN" \
+                --data-binary "@$RUNNER_TEMP/portfolio.json" "$SITE_URL"
+              last_deployment="$DEPLOYMENT"
+            fi
+            case "$DEPLOYMENT" in success|failure|error) break;; esac
+            if [ "$attempt" -lt 10 ]; then sleep 25; fi
+          done
