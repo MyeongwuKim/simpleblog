@@ -1,7 +1,7 @@
 # SimpleBlog MCP (ChatGPT 블로그 관리)
 
 기존 Next.js App Router + Prisma/MongoDB, 카카오 관리자 로그인 위에 opt-in MCP endpoint를 추가합니다.
-기존 사이트의 UI나 쓰기 API 경로를 바꾸지 않습니다. 로그인 없이 MCP API, OAuth 토큰 발급, 임시글 목록/본문을 열 수 없으며 데모 환경에서는 MCP가 비활성화됩니다.
+기존 사이트의 UI나 쓰기 API 경로를 바꾸지 않습니다. 도구 이름·스키마만 로그인 없이 검색할 수 있고, 실제 도구 실행, OAuth 토큰 발급, 임시글 목록/본문은 인증 없이 접근할 수 없으며 데모 환경에서는 MCP가 비활성화됩니다.
 
 ## 제공 도구
 
@@ -35,11 +35,11 @@
 ChatGPT 웹의 Plugins에서 Add custom MCP server를 선택합니다 (계정/워크스페이스에서 기능을 지원해야 함).
 - 이름: SimpleBlog
 - Server URL: https://mw-simpleblog.vercel.app/mcp
-- 인증: OAuth, static client credentials
+- 인증: OAuth 또는 인증 없음 (혼합 인증), 사용자 정의 OAuth 클라이언트(static client credentials). 모든 실제 도구는 OAuth가 필수이며, 혼합 인증은 도구 이름/스키마 discovery만 허용합니다.
 - Client ID / Client secret: 위에서 설정한 동일 값
 - Scope: blog:read blog:write (읽기 전용으로 연결하려면 blog:read)
 
-정확한 callback URI, issuer, resource 주소가 일치해야 합니다. 기존 카카오 관리자 계정으로 로그인하고 SimpleBlog MCP 권한 동의 화면에서 연결을 허용합니다. 권한 승인 뒤 설치된 플러그인을 대화에서 @SimpleBlog로 선택합니다.
+정확한 callback URI, issuer, resource 주소가 일치해야 합니다. 기존 카카오 관리자 계정으로 로그인하고 SimpleBlog MCP 권한 동의 화면에서 연결을 허용합니다. 기존 플러그인에서 도구가 보이지 않으면 혼합 인증으로 변경하고 설정에서 도구 목록을 새로고침합니다. 권한 승인 뒤 설치된 플러그인을 대화에서 @SimpleBlog로 선택합니다.
 
 예: "최근 글 목록 보여줘", "내가 제공한 개요로 기술 글 초안을 작성해서 임시 저장해 줘", "이 임시글의 내용을 보여줘", "확인한 이 임시글을 발행해 줘".
 
@@ -56,6 +56,7 @@ OAuth discovery:
 - 배포 전 기존 앱의 `npm test -- --runInBand`, `npm run build` 실행.
 - 새 단위 테스트만 실행: `npm test -- --runInBand tests/lib/mcpAuthPrimitives.test.ts tests/lib/mcpPostInputs.test.ts`.
 - 운영 활성화 후 unauthenticated `curl -i https://mw-simpleblog.vercel.app/mcp`는 401과 WWW-Authenticate OAuth discovery URL을 반환해야 합니다. 비활성화하면 503.
+- 인증 없는 POST tools/list는 정적 도구 스키마 5개를 반환하고 모든 도구에 OAuth securitySchemes가 있어야 합니다. POST tools/call은 토큰 없이 실행되지 않고 OAuth challenge 오류를 반환합니다.
 - 로그인하지 않은 /api/temp 요청이 401인지 확인하고, 공개 /api/post 및 공개 글 조회가 정상인지 확인합니다.
 - ChatGPT에서 읽기 도구부터 확인하고, 별도 테스트 글을 사용해서 임시 저장 → 조회 → 수정 → 조회를 확인합니다. 공개 발행은 사용자가 명시적으로 승인한 테스트 글로만 진행합니다.
 - 실패 시 요청을 자동 재전송하지 말고 list_posts/get_post로 실제 반영 여부를 확인합니다.
