@@ -344,3 +344,9 @@
   .portfolio-problem-case dl > div { grid-template-columns: 1fr; gap: 3px; }
   .portfolio-problem-case dl { gap: 12px; }
 }
+
+.portfolio-github-activity .portfolio-github-date{font-size:.875rem;opacity:.75;margin:.6rem 0}
+.portfolio-github-commits{list-style:none;padding:0;margin:1rem 0;display:grid;gap:.65rem}
+.portfolio-github-commits li{display:grid;gap:.2rem;border-bottom:1px solid color-mix(in srgb,currentColor 15%,transparent);padding-bottom:.65rem;overflow-wrap:anywhere}
+.portfolio-github-commits a{font-size:.95rem;color:inherit;text-decoration:underline;text-underline-offset:3px}
+.portfolio-github-commits small{font-size:.8rem;opacity:.68}

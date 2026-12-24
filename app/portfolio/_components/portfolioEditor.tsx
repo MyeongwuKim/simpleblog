@@ -39,6 +39,8 @@ export default function PortfolioEditor({ project, returnToDetail = false }: { p
   const [description, setDescription] = useState(project?.description ?? "");
   const [stack, setStack] = useState(project?.stack ?? []);
   const [href, setHref] = useState(project?.href ?? "");
+  const [githubRepository,setGithubRepository]=useState(project?.githubRepository??"");
+  const [githubBranch,setGithubBranch]=useState(project?.githubBranch??"main");
   const [poster, setPoster] = useState<PortfolioImageDraft>({ url: project?.media.poster ?? "" });
   const [frames, setFrames] = useState<PortfolioScreenDraft[]>(project?.media.frames.map((frame, index) => ({ draftId: `frame-${index}`, label: frame.label, url: frame.src, galleryPoster: frame.galleryPoster })) ?? []);
   const nextFrameId = useRef(project?.media.frames.length ?? 0);
@@ -77,7 +79,7 @@ export default function PortfolioEditor({ project, returnToDetail = false }: { p
 
   function buildInput(cover: string, screens: PortfolioScreenDraft[]): PortfolioInput {
     return { name, kind, isCompleted, startMonth: period.startMonth, endMonth: isCompleted ? period.endMonth : null,
-      description, stack, href, isPublished,
+      description, stack, href, isPublished, githubRepository:githubRepository.trim()||null, githubBranch,
       media: { poster: cover, video: project?.media.video, frames: screens.map(({ label, url, galleryPoster }) => ({ label, src: url, galleryPoster })) }, highlights };
   }
 
@@ -160,6 +162,11 @@ export default function PortfolioEditor({ project, returnToDetail = false }: { p
           <PortfolioRequiredField multiline error={requiredError(!description.trim(), "프로젝트 소개를 입력해 주세요.")} className="portfolio-editor-wide" label="프로젝트 소개" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={1500} rows={4} required placeholder="무엇을 만들었고 어떤 문제를 해결했나요?" />
           <div className="portfolio-editor-wide portfolio-editor-choice"><TagInput showLabel tags={stack} callback={setStack} label="기술 스택" placeholder="예: Next.js" splitOnSpace maxTags={12} maxTagLength={40} suggestionsEnabled={false} /><small>쉼표 · 스페이스바 · Enter로 태그 추가 · 최대 12개</small></div>
           <InputField className="portfolio-editor-wide" label="서비스 또는 저장소 주소 (선택)" size="sm" type="text" value={href} onChange={(e) => setHref(e.target.value)} placeholder="https://…" />
+          {process.env.NEXT_PUBLIC_DEMO!=="true"&&<div className="portfolio-editor-wide portfolio-editor-choice">
+            <InputField label="GitHub 자동 갱신 저장소 (선택)" size="sm" type="text" value={githubRepository} onChange={e=>setGithubRepository(e.target.value)} placeholder="MyeongwuKim/simpleblog" />
+            <small>연결한 저장소의 기본 브랜치에 푸시하면 최근 개발 기록을 갱신합니다. 공개 저장소만 커밋 제목을 표시하며 기존 소개와 문제 해결 내용은 유지됩니다.</small>
+            {githubRepository.trim()&&<InputField label="기본 브랜치" size="sm" type="text" value={githubBranch} onChange={e=>setGithubBranch(e.target.value)} placeholder="main" />}
+          </div>}
         </div>
       </section>
       <section className="archive-settings-card"><header className="archive-settings-heading"><div><h2>전시 미디어</h2><p>대표 이미지와 추가 화면을 등록하면 호버할 때 순서대로 전환됩니다.</p></div></header>

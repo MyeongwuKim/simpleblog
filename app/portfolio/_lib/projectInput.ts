@@ -1,9 +1,12 @@
 import type { PortfolioProject } from "../projects";
+import { normalizeRepo, normalizeBranch } from "./githubActivity";
 
-export type PortfolioInput = Omit<PortfolioProject, "id" | "isCompleted"> & {
+export type PortfolioInput = Omit<PortfolioProject, "id" | "isCompleted" | "githubActivity"> & {
   isPublished: boolean;
   /** 이전 편집기가 진행 상태를 보내지 않으면 저장된 값을 유지한다. */
   isCompleted?: boolean;
+  githubRepository?: string | null;
+  githubBranch?: string | null;
 };
 export const MAX_PORTFOLIO_FRAMES = 6;
 export const MAX_PORTFOLIO_HIGHLIGHTS = 8;
@@ -64,6 +67,15 @@ function parsePeriod(input: Record<string, unknown>) {
   return { startMonth, endMonth };
 }
 
+function parseGithubSettings(input: Record<string,unknown>){
+  if(input.githubRepository===undefined)return {};
+  if(input.githubRepository===null||input.githubRepository==="")return {githubRepository:null,githubBranch:null};
+  const githubRepository=normalizeRepo(input.githubRepository);
+  const githubBranch=normalizeBranch(input.githubBranch??"main");
+  if(!githubRepository||!githubBranch)throw new PortfolioValidationError("GitHub 저장소와 브랜치를 확인해 주세요. 본인 저장소(MyeongwuKim/저장소)만 연결할 수 있습니다.");
+  return {githubRepository,githubBranch};
+}
+
 /** 요청 본문을 실제 전시 데이터로 검증·정규화한다. 임의 ID나 실행 가능한 URL은 저장하지 않는다. */
 export function parsePortfolioInput(value: unknown, isDemo = false): PortfolioInput {
   const input = record(value);
@@ -80,6 +92,7 @@ export function parsePortfolioInput(value: unknown, isDemo = false): PortfolioIn
     name: text(input.name, "프로젝트 이름", 80), kind: input.kind,
     isCompleted: input.isCompleted,
     ...parsePeriod(input),
+    ...parseGithubSettings(input),
     description: text(input.description, "프로젝트 소개", 1500),
     stack: [...new Set(input.stack.map((item) => text(item, "기술 스택", 40)))],
     href: link(input.href, "서비스 주소"), isPublished: input.isPublished,
