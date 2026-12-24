@@ -16,7 +16,7 @@ export default async function PortfolioManagePage() {
     <div className="portfolio-manager-toolbar"><span>{projects.length}개의 프로젝트</span><PortfolioAuthorLink className="archive-start-reading" href="/portfolio/manage/new" eager><FiPlus aria-hidden="true" /> 포트폴리오 등록</PortfolioAuthorLink></div>
     {!projects.length && <ArchiveEmptyState kind="portfolio" title="아직 등록된 프로젝트가 없습니다." description="프로젝트를 등록하고 포트폴리오를 구성해 보세요." />}
     <div className="portfolio-manager-list">{projects.map((project) => <article className="portfolio-manager-item" key={project.id}>
-      <div className="portfolio-manager-cover"><PortfolioThumbnail src={project.poster} alt="" width={168} height={106} /></div>
+      <div className="portfolio-manager-cover">{project.poster ? <PortfolioThumbnail src={project.poster} alt="" width={168} height={106} /> : <span>대표 이미지 미등록</span>}</div>
       <div className="portfolio-manager-copy"><span className="portfolio-publication" data-published={project.isPublished}>{project.isPublished ? "공개" : "비공개"}</span> <ProjectStatus isCompleted={project.isCompleted} /><h2>{project.name}</h2><ProjectPeriod project={project} /><p>{project.description}</p></div>
       <div className="portfolio-manager-actions">
         <PortfolioAuthorLink href={`/portfolio/manage/${project.id}`} label={`${project.name} 수정`}><FiEdit2 aria-hidden="true" /> 수정</PortfolioAuthorLink>

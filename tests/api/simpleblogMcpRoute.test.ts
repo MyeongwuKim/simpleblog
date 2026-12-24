@@ -12,7 +12,7 @@ jest.mock("@/app/lib/server/mcpAuth",()=>({
 }));
 jest.mock("@/app/lib/server/mcpPosts",()=>({
   InputError:Error,
-  tools:[{name:"list_posts",annotations:{readOnlyHint:true}},{name:"create_draft",annotations:{readOnlyHint:false}},{name:"list_portfolio_projects",annotations:{readOnlyHint:true}},{name:"get_portfolio_project",annotations:{readOnlyHint:true}},{name:"update_portfolio_project",annotations:{readOnlyHint:false}}],
+  tools:[{name:"list_posts",annotations:{readOnlyHint:true}},{name:"create_draft",annotations:{readOnlyHint:false}},{name:"list_portfolio_projects",annotations:{readOnlyHint:true}},{name:"get_portfolio_project",annotations:{readOnlyHint:true}},{name:"create_portfolio_project",annotations:{readOnlyHint:false}},{name:"update_portfolio_project",annotations:{readOnlyHint:false}}],
   callBlogTool:jest.fn(async()=>({posts:[]})),
 }));
 const c = {issuer:"https://blog.example.com",resource:"https://blog.example.com/mcp",clientId:"client",clientSecret:"secret",ownerEmail:"owner",redirectUri:"https://chatgpt.com",clientKey:"hash"};
@@ -44,7 +44,7 @@ test("legacy initialization negotiates a supported version",async()=>{
 test("read-only scope sees static tool descriptors but cannot invoke write tools",async()=>{
   jest.mocked(authenticateMcp).mockResolvedValue({canWrite:false});
   const listed=await (await POST(request("tools/list"))).json();
-  expect(listed.result.tools.map((t:{name:string})=>t.name)).toEqual(["list_posts","create_draft","list_portfolio_projects","get_portfolio_project","update_portfolio_project"]);
+  expect(listed.result.tools.map((t:{name:string})=>t.name)).toEqual(["list_posts","create_draft","list_portfolio_projects","get_portfolio_project","create_portfolio_project","update_portfolio_project"]);
   const denied=await (await POST(request("tools/call",{name:"create_draft",arguments:{}}))).json();
   expect(denied.result.isError).toBe(true);
   expect(denied.result._meta["mcp/www_authenticate"][0]).toContain('error="insufficient_scope"');
@@ -65,7 +65,7 @@ test("anonymous discovery lists static tools without using authentication or que
   jest.mocked(authenticateMcp).mockRejectedValue(new Error("DB unavailable"));
   expect((await (await POST(request("initialize",{protocolVersion:"2025-06-18"}))).json()).result.capabilities.tools).toBeDefined();
   expect((await (await POST(request("server/discover"))).json()).result.capabilities.tools).toBeDefined();
-  expect((await (await POST(request("tools/list"))).json()).result.tools.map((t:{name:string})=>t.name)).toEqual(["list_posts","create_draft","list_portfolio_projects","get_portfolio_project","update_portfolio_project"]);
+  expect((await (await POST(request("tools/list"))).json()).result.tools.map((t:{name:string})=>t.name)).toEqual(["list_posts","create_draft","list_portfolio_projects","get_portfolio_project","create_portfolio_project","update_portfolio_project"]);
   expect(authenticateMcp).not.toHaveBeenCalled();
   expect(callBlogTool).not.toHaveBeenCalled();
 });
@@ -97,4 +97,18 @@ test("portfolio calls require OAuth and the update requires write scope",async()
   const allowed=await (await POST(request("tools/call",{name:"update_portfolio_project",arguments:args}))).json();
   expect(allowed.result.isError).toBe(false);
   expect(callBlogTool).toHaveBeenCalledWith("update_portfolio_project",args,c,true);
+});
+
+test("new portfolio tool cannot be invoked without owner write scope",async()=>{
+  const args={name:"Masil",kind:"mobile",description:"여행 앱"};
+  for(const auth of [null,{canWrite:false}]){
+    jest.mocked(authenticateMcp).mockResolvedValue(auth);
+    const denied=await (await POST(request("tools/call",{name:"create_portfolio_project",arguments:args}))).json();
+    expect(denied.result.isError).toBe(true);
+    expect(callBlogTool).not.toHaveBeenCalled();
+  }
+  jest.mocked(authenticateMcp).mockResolvedValue({canWrite:true});
+  const allowed=await (await POST(request("tools/call",{name:"create_portfolio_project",arguments:args}))).json();
+  expect(allowed.result.isError).toBe(false);
+  expect(callBlogTool).toHaveBeenCalledWith("create_portfolio_project",args,c,true);
 });

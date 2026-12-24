@@ -14,7 +14,10 @@
 | publish_draft | 임시글 공개 발행. 명시적인 발행 확인 필요 |
 | list_portfolio_projects | 프로젝트 목록 조회 (공개/비공개) |
 | get_portfolio_project | 프로젝트 소개, 기술 스택, 기능/트러블슈팅 및 최신 수정 시각 조회 |
+| create_portfolio_project | 신규 비공개 프로젝트 등록 (대표 이미지·공개 전환은 관리자 편집 화면에서) |
 | update_portfolio_project | 소개·기술 스택·기능/트러블슈팅 부분 수정 (공개 프로젝트는 명시적 확인 필요) |
+
+신규 포트폴리오는 항상 비공개로 생성되며 같은 이름의 기존 프로젝트를 확인합니다. 대표 이미지·상세 이미지·서비스 주소·기간은 기존 관리자 편집기에서 추가하고 공개 여부를 설정합니다. GitHub 연결은 선택 사항이며 본인 저장소만 가능합니다.
 
 포트폴리오 수정에는 get_portfolio_project의 project.id 및 updatedAt을 사용합니다. 제공한 stack/highlights 배열은 해당 목록 전체를 대체하고, 생략한 필드는 유지됩니다. 이미지·서비스 링크·기간·완료/공개 상태·GitHub 연결은 변경하지 않습니다. 기존 관리자 OAuth의 blog:read/blog:write를 그대로 사용하며 추가 환경변수는 없습니다. 연결 후 도구 목록을 새로고침하세요.
 
@@ -61,7 +64,7 @@ OAuth discovery:
 - 배포 전 기존 앱의 `npm test -- --runInBand`, `npm run build` 실행.
 - 새 단위 테스트만 실행: `npm test -- --runInBand tests/lib/mcpAuthPrimitives.test.ts tests/lib/mcpPostInputs.test.ts`.
 - 운영 활성화 후 unauthenticated `curl -i https://mw-simpleblog.vercel.app/mcp`는 401과 WWW-Authenticate OAuth discovery URL을 반환해야 합니다. 비활성화하면 503.
-- 인증 없는 POST tools/list는 정적 도구 스키마 8개를 반환하고 모든 도구에 OAuth securitySchemes가 있어야 합니다. POST tools/call은 토큰 없이 실행되지 않고 OAuth challenge 오류를 반환합니다.
+- 인증 없는 POST tools/list는 정적 도구 스키마 9개를 반환하고 모든 도구에 OAuth securitySchemes가 있어야 합니다. POST tools/call은 토큰 없이 실행되지 않고 OAuth challenge 오류를 반환합니다.
 - 로그인하지 않은 /api/temp 요청이 401인지 확인하고, 공개 /api/post 및 공개 글 조회가 정상인지 확인합니다.
 - ChatGPT에서 읽기 도구부터 확인하고, 별도 테스트 글을 사용해서 임시 저장 → 조회 → 수정 → 조회를 확인합니다. 공개 발행은 사용자가 명시적으로 승인한 테스트 글로만 진행합니다.
 - 실패 시 요청을 자동 재전송하지 말고 list_posts/get_post로 실제 반영 여부를 확인합니다.
