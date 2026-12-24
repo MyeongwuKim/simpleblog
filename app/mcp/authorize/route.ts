@@ -15,8 +15,10 @@ export async function GET(req: Request) {
   }
   const consent = sealConsent(auth,c);
   // Only a base64url payload and a fixed scope description are rendered, never arbitrary HTML.
+  // Native form POSTs under no-referrer send Origin: null. strict-origin keeps the
+  // same-origin CSRF check usable without exposing authorization query parameters.
   const write = auth.scope.split(" ").includes("blog:write");
-  return new Response(`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>SimpleBlog MCP 연결</title></head><body><main><h1>SimpleBlog MCP 연결</h1><p>ChatGPT에 블로그 글·임시글 및 포트폴리오 조회${write?"와 블로그 글 작성·수정·발행 및 포트폴리오 내용 수정":""} 권한을 부여하시겠습니까?</p><p>공개 글 발행·수정과 공개 포트폴리오 수정은 명시적인 승인 후 별도의 도구로 처리됩니다.</p><form method="post" action="/mcp/authorize"><input type="hidden" name="consent" value="${consent}"><button name="decision" value="allow">연결 허용</button> <button name="decision" value="deny">취소</button></form></main></body></html>`,{headers:{...privateHeaders,"Content-Type":"text/html; charset=utf-8","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'","X-Content-Type-Options":"nosniff"}});
+  return new Response(`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>SimpleBlog MCP 연결</title></head><body><main><h1>SimpleBlog MCP 연결</h1><p>ChatGPT에 블로그 글·임시글 및 포트폴리오 조회${write?"와 블로그 글 작성·수정·발행 및 포트폴리오 내용 수정":""} 권한을 부여하시겠습니까?</p><p>공개 글 발행·수정과 공개 포트폴리오 수정은 명시적인 승인 후 별도의 도구로 처리됩니다.</p><form method="post" action="/mcp/authorize"><input type="hidden" name="consent" value="${consent}"><button name="decision" value="allow">연결 허용</button> <button name="decision" value="deny">취소</button></form></main></body></html>`,{headers:{...privateHeaders,"Content-Type":"text/html; charset=utf-8","Referrer-Policy":"strict-origin","Content-Security-Policy":"default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'","X-Content-Type-Options":"nosniff"}});
 }
 export async function POST(req: Request) {
   const c=mcpConfig();
@@ -32,3 +34,4 @@ export async function POST(req: Request) {
   else redirect.searchParams.set("code",await createCode(c,auth));
   return new Response(null,{status:303,headers:{...privateHeaders,Location:redirect.href,"Referrer-Policy":"no-referrer"}});
 }
+
