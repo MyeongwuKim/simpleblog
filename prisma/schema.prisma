@@ -122,6 +122,8 @@ model PortfolioProjectRecord {
   startMonth  String?
   endMonth    String?
   isPublished Boolean              @default(true)
+  githubRepository String?
+  githubBranch String?
   createdAt   DateTime             @default(now())
   updatedAt   DateTime             @updatedAt
 }
@@ -155,4 +157,13 @@ model McpCredential {
   redirectUri String?
   expiresAt   DateTime
   createdAt   DateTime @default(now())
+}
+
+
+// GitHub activity is separate from manually authored portfolio records.
+model PortfolioGithubActivity {
+  id          String   @id @map("_id")
+  runNumber   Int
+  runAttempt  Int
+  data        Json
 }

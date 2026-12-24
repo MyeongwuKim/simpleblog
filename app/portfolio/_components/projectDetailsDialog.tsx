@@ -158,6 +158,13 @@ export default function ProjectDetailsDialog({ project, onClose, initialFrame = 
               {project.id === "simpleblog" && <Link className="portfolio-detail-related" href="/collections">관련 개발 기록 <FiArrowUpRight aria-hidden="true" /></Link>}
             </div>
           </div>
+          {project.githubActivity&&<section className="portfolio-case-study portfolio-github-activity" aria-labelledby={headingId+"-github"}>
+            <h3 id={headingId+"-github"}>최근 개발 기록</h3>
+            <p className="portfolio-github-date">GitHub 자동 갱신 · {new Date(project.githubActivity.updatedAt).toLocaleDateString("ko-KR",{timeZone:"Asia/Seoul"})}</p>
+            {project.githubActivity.repository&&<ul className="portfolio-github-commits">{project.githubActivity.commits.map(commit=><li key={commit.sha}><a href={"https://github.com/"+project.githubActivity!.repository+"/commit/"+commit.sha} target="_blank" rel="noreferrer">{commit.title}</a><small>{new Date(commit.date).toLocaleDateString("ko-KR",{timeZone:"Asia/Seoul"})} · {commit.sha.slice(0,7)}</small></li>)}</ul>}
+            {!project.githubActivity.repository&&<p>비공개 저장소에서 개발 기록이 갱신되었습니다.</p>}
+            {project.githubActivity.repository&&<p className="portfolio-github-date">열린 이슈 {project.githubActivity.openIssues??"미확인"} · 배포 {({"success":"성공","pending":"진행 중","failure":"실패","error":"오류"} as Record<string,string>)[project.githubActivity.deployment??""]??"미확인"}</p>}
+          </section>}
           {features.length > 0 && <section className="portfolio-case-study portfolio-detail-features" aria-labelledby={`${headingId}-features`}>
             <h3 id={`${headingId}-features`}>주요 기능</h3>
             <dl className="portfolio-feature-grid">{features.map((item, index) => <div key={index}><dt>{item.title}</dt><dd>{item.description}</dd></div>)}</dl>

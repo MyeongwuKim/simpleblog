@@ -5,14 +5,16 @@ import { PortfolioValidationError, type PortfolioInput } from "./projectInput";
 import { CLOUDFLARE_IMAGE_DELIVERY_BASE } from "@/app/hooks/useUtil";
 import { unstable_cache } from "next/cache";
 import { PORTFOLIO_CACHE_TAG, PORTFOLIO_PAGE_SIZE, type PortfolioPageData } from "./pagination";
+import { activityKey, type GithubActivity } from "./githubActivity";
 
-export type ManagedPortfolioProject = PortfolioProject & { isPublished: boolean };
+export type ManagedPortfolioProject = PortfolioProject & { isPublished: boolean; githubRepository?: string | null; githubBranch?: string | null };
 export type ManagedPortfolioSummary = Pick<ManagedPortfolioProject, "id" | "name" | "description" | "startMonth" | "endMonth" | "isCompleted" | "isPublished"> & { poster: string };
 
 function toProject(record: PortfolioProjectRecord): ManagedPortfolioProject {
   return {
     id: record.id, name: record.name, kind: record.kind === "mobile" ? "mobile" : "web", description: record.description, stack: record.stack, href: record.href,
     isCompleted: record.isCompleted ?? true, isPublished: record.isPublished,
+    githubRepository: record.githubRepository ?? null, githubBranch: record.githubBranch ?? null,
     startMonth: record.startMonth, endMonth: record.endMonth,
     media: { poster: record.poster, video: record.video ?? undefined, frames: record.frames.map((frame) => ({ label: frame.label, src: frame.src, galleryPoster: frame.galleryPoster ?? undefined })) },
     highlights: record.highlights.map(({ title, description, type, solution, result }) => ({
@@ -20,6 +22,17 @@ function toProject(record: PortfolioProjectRecord): ManagedPortfolioProject {
       ...(type === "problem" ? { solution: solution ?? undefined, result: result ?? undefined } : {}),
     })),
   };
+}
+
+async function publicProjects(records:PortfolioProjectRecord[]):Promise<PortfolioProject[]>{
+  const ids=[...new Set(records.flatMap(r=>r.githubRepository&&r.githubBranch?[activityKey(r.githubRepository,r.githubBranch)]:[]))];
+  const activities=ids.length?await db.portfolioGithubActivity.findMany({where:{id:{in:ids}}}):[];
+  const byId=new Map(activities.map(a=>[a.id,a.data as unknown as GithubActivity]));
+  return records.map(r=>{
+    const {githubRepository,githubBranch,...project}=toProject(r);
+    const githubActivity=githubRepository&&githubBranch?byId.get(activityKey(githubRepository,githubBranch)):undefined;
+    return {...project,...(githubActivity?{githubActivity}:{})};
+  });
 }
 
 /** 예시 프로젝트는 데모 환경에서만 표시한다. 운영 화면은 DB에 저장된 프로젝트만 조회한다. */
@@ -65,7 +78,7 @@ const getCachedPublicPortfolioPage = unstable_cache(async (cursor: string | null
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}), take: PORTFOLIO_PAGE_SIZE + 1 }),
     db.portfolioProjectRecord.count({ where }),
   ]);
-  const data = records.slice(0, PORTFOLIO_PAGE_SIZE).map(toProject);
+  const data = await publicProjects(records.slice(0, PORTFOLIO_PAGE_SIZE));
   return { data, total, nextCursor: records.length > PORTFOLIO_PAGE_SIZE ? data[data.length - 1].id : null };
 }, ["portfolio-page:v3"], { revalidate: 300, tags: [PORTFOLIO_CACHE_TAG] });
 
@@ -82,7 +95,7 @@ export async function getPublicPortfolioPage(cursor: string | null = null): Prom
 /** 아직 불러오지 않은 프로젝트의 상세 URL로 직접 접근했을 때 공개 상태인 한 건만 조회한다. */
 const getCachedPublicPortfolioProject = unstable_cache(async (id: string): Promise<PortfolioProject | null> => {
   const record = await db.portfolioProjectRecord.findUnique({ where: { id } });
-  return record?.isPublished ? toProject(record) : null;
+  return record?.isPublished ? (await publicProjects([record]))[0] : null;
 }, ["portfolio-detail:v3"], { revalidate: 300, tags: [PORTFOLIO_CACHE_TAG] });
 
 export async function getPublicPortfolioProject(id: string): Promise<PortfolioProject | null> {
@@ -122,6 +135,7 @@ export async function savePortfolioProject(id: string, input: PortfolioInput, ed
     name: input.name, kind: input.kind, description: input.description, stack: input.stack, href: input.href,
     poster: input.media.poster, video: input.media.video ?? null, frames: input.media.frames, highlights: input.highlights,
     isPublished: input.isPublished,
+    ...(input.githubRepository!==undefined?{githubRepository:input.githubRepository,githubBranch:input.githubBranch??null}:{}),
     ...periodForSave(input, existing),
     ...(input.isCompleted !== undefined ? { isCompleted: input.isCompleted } : {}),
   };
