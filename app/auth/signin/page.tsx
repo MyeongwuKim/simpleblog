@@ -12,7 +12,10 @@ export default function Signin() {
   const { data } = useSession();
   const isDemo = process.env.NEXT_PUBLIC_DEMO === "true";
   const login = useCallback(() => {
-    void signIn(isDemo ? "credentials" : "kakao", { redirect: true, callbackUrl: "/" });
+    const requested = new URLSearchParams(window.location.search).get("callbackUrl");
+    // Only resume the same-origin OAuth authorization route; never redirect to arbitrary input.
+    const callbackUrl = requested?.startsWith("/mcp/authorize?") && !isDemo ? requested : "/";
+    void signIn(isDemo ? "credentials" : "kakao", { redirect: true, callbackUrl });
   }, [isDemo]);
 
   return <section className="archive-signin-card" aria-labelledby="signin-title">
