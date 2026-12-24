@@ -76,31 +76,17 @@ function parseGithubSettings(input: Record<string,unknown>){
   return {githubRepository,githubBranch};
 }
 
-/** 요청 본문을 실제 전시 데이터로 검증·정규화한다. 임의 ID나 실행 가능한 URL은 저장하지 않는다. */
-export function parsePortfolioInput(value: unknown, isDemo = false): PortfolioInput {
-  const input = record(value);
-  const media = record(input.media);
-  if (input.kind !== "web" && input.kind !== "mobile") throw new PortfolioValidationError("프로젝트 유형을 선택해 주세요.");
-  if (input.isCompleted !== undefined && typeof input.isCompleted !== "boolean") throw new PortfolioValidationError("진행 상태를 선택해 주세요.");
-  if (typeof input.isPublished !== "boolean") throw new PortfolioValidationError("공개 여부를 선택해 주세요.");
-  if (!Array.isArray(input.stack) || input.stack.length > 12) throw new PortfolioValidationError("기술 스택은 최대 12개입니다.");
-  if (!Array.isArray(media.frames) || media.frames.length > MAX_PORTFOLIO_FRAMES) throw new PortfolioValidationError("상세 화면은 최대 6개입니다.");
-  if (!Array.isArray(input.highlights) || input.highlights.length > MAX_PORTFOLIO_HIGHLIGHTS) throw new PortfolioValidationError("기능 및 문제 해결 항목은 최대 8개입니다.");
-  const video = text(media.video ?? "", "미리보기 영상 주소", 2000, false);
-  if (video && !httpsUrl(video) && !localAsset(video)) throw new PortfolioValidationError("영상은 HTTPS 주소를 입력해 주세요.");
-  return {
-    name: text(input.name, "프로젝트 이름", 80), kind: input.kind,
-    isCompleted: input.isCompleted,
-    ...parsePeriod(input),
-    ...parseGithubSettings(input),
-    description: text(input.description, "프로젝트 소개", 1500),
-    stack: [...new Set(input.stack.map((item) => text(item, "기술 스택", 40)))],
-    href: link(input.href, "서비스 주소"), isPublished: input.isPublished,
-    media: { poster: imageUrl(media.poster, "대표 이미지", isDemo), ...(video ? { video } : {}), frames: media.frames.map((item) => {
-      const frame = record(item);
-      return { label: text(frame.label, "화면 이름", 80), src: imageUrl(frame.src, "상세 이미지", isDemo), ...(frame.galleryPoster ? { galleryPoster: imageUrl(frame.galleryPoster, "갤러리 이미지", isDemo) } : {}) };
-    }) },
-    highlights: input.highlights.map((item) => {
+/** Shared validators for the form and text-only MCP updates. */
+export function parsePortfolioDescription(value: unknown) {
+  return text(value, "프로젝트 소개", 1500);
+}
+export function parsePortfolioStack(value: unknown) {
+  if (!Array.isArray(value) || value.length > 12) throw new PortfolioValidationError("기술 스택은 최대 12개입니다.");
+  return [...new Set(value.map((item) => text(item, "기술 스택", 40)))];
+}
+export function parsePortfolioHighlights(value: unknown): PortfolioInput["highlights"] {
+  if (!Array.isArray(value) || value.length > MAX_PORTFOLIO_HIGHLIGHTS) throw new PortfolioValidationError("기능 및 문제 해결 항목은 최대 8개입니다.");
+  return value.map((item) => {
       const highlight = record(item);
       const type = highlight.type ?? "feature";
       if (type !== "feature" && type !== "problem") throw new PortfolioValidationError("항목 유형을 선택해 주세요.");
@@ -110,7 +96,32 @@ export function parsePortfolioInput(value: unknown, isDemo = false): PortfolioIn
         description: text(highlight.description, problem ? "문제 발생 배경" : "기능 설명", 500),
         ...(problem ? { solution: text(highlight.solution, "원인 및 해결 방법", 500), result: text(highlight.result ?? "", "해결 결과", 500, false) } : {}),
       };
-    }),
+    });
+}
+
+/** 요청 본문을 실제 전시 데이터로 검증·정규화한다. 임의 ID나 실행 가능한 URL은 저장하지 않는다. */
+export function parsePortfolioInput(value: unknown, isDemo = false): PortfolioInput {
+  const input = record(value);
+  const media = record(input.media);
+  if (input.kind !== "web" && input.kind !== "mobile") throw new PortfolioValidationError("프로젝트 유형을 선택해 주세요.");
+  if (input.isCompleted !== undefined && typeof input.isCompleted !== "boolean") throw new PortfolioValidationError("진행 상태를 선택해 주세요.");
+  if (typeof input.isPublished !== "boolean") throw new PortfolioValidationError("공개 여부를 선택해 주세요.");
+  if (!Array.isArray(media.frames) || media.frames.length > MAX_PORTFOLIO_FRAMES) throw new PortfolioValidationError("상세 화면은 최대 6개입니다.");
+  const video = text(media.video ?? "", "미리보기 영상 주소", 2000, false);
+  if (video && !httpsUrl(video) && !localAsset(video)) throw new PortfolioValidationError("영상은 HTTPS 주소를 입력해 주세요.");
+  return {
+    name: text(input.name, "프로젝트 이름", 80), kind: input.kind,
+    isCompleted: input.isCompleted,
+    ...parsePeriod(input),
+    ...parseGithubSettings(input),
+    description: parsePortfolioDescription(input.description),
+    stack: parsePortfolioStack(input.stack),
+    href: link(input.href, "서비스 주소"), isPublished: input.isPublished,
+    media: { poster: imageUrl(media.poster, "대표 이미지", isDemo), ...(video ? { video } : {}), frames: media.frames.map((item) => {
+      const frame = record(item);
+      return { label: text(frame.label, "화면 이름", 80), src: imageUrl(frame.src, "상세 이미지", isDemo), ...(frame.galleryPoster ? { galleryPoster: imageUrl(frame.galleryPoster, "갤러리 이미지", isDemo) } : {}) };
+    }) },
+    highlights: parsePortfolioHighlights(input.highlights),
   };
 }
 
@@ -118,3 +129,4 @@ export function parsePortfolioInput(value: unknown, isDemo = false): PortfolioIn
 export function isPortfolioId(id: unknown): id is string {
   return typeof id === "string" && (id === "simpleblog" || /^[a-f0-9-]{36}$/i.test(id));
 }
+
