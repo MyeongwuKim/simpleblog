@@ -62,7 +62,7 @@ jobs:
                 sent=true
                 last_state="$DEPLOYMENT"
                 echo "Portfolio activity synchronized."
-              elif [[ "$code" = 400 || "$code" = 401 || "$code" = 403 ]]; then
+              elif [[ "$code" = 400 || "$code" = 403 || ( "$code" = 401 && "$DEPLOYMENT" = success && "$attempt" -ge 4 ) ]]; then
                 echo "::error::Portfolio endpoint rejected the signed snapshot (HTTP $code)."
                 exit 1
               else

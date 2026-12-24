@@ -9,6 +9,11 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // The GitHub sync route independently verifies a signed, short-lived GitHub OIDC token.
+  if (request.method === "POST" && pathname === "/api/portfolio/github") {
+    return NextResponse.next();
+  }
+
   if (pathname.startsWith("/api/auth")) {
     return NextResponse.next();
   }
