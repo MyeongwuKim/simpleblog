@@ -13,7 +13,7 @@ async function consent(){
   const r=await GET(request());
   expect(r.status).toBe(200);
   expect(r.headers.get("Referrer-Policy")).toBe("strict-origin");
-  expect(r.headers.get("Content-Security-Policy")).toContain("form-action 'self'");
+  expect(r.headers.get("Content-Security-Policy")).toBe("default-src 'none'; form-action 'self' https://chatgpt.com; frame-ancestors 'none'; base-uri 'none'");
   expect(r.headers.get("Cache-Control")).toBe("no-store");
   return (await r.text()).match(/name="consent" value="([^"]+)"/)![1];
 }
@@ -54,5 +54,14 @@ test("denial returns an OAuth error without issuing a code",async()=>{
   const res=await POST(submit(token,c.issuer,"deny"));
   expect(res.status).toBe(303);
   expect(new URL(res.headers.get("Location")!).searchParams.get("error")).toBe("access_denied");
+  expect(createCode).not.toHaveBeenCalled();
+});
+
+test("unregistered callback cannot add an arbitrary destination to consent CSP",async()=>{
+  const url=new URL(request().url);
+  url.searchParams.set("redirect_uri","https://evil.example.com/callback");
+  const result=await GET(new Request(url));
+  expect(result.status).toBe(400);
+  expect(result.headers.get("Content-Security-Policy")).toBeNull();
   expect(createCode).not.toHaveBeenCalled();
 });
