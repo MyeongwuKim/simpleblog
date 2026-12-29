@@ -10,7 +10,7 @@ import useBlogSession from "@/app/hooks/useBlogSession";
 import { getPortfolioGalleryEntries, type PortfolioGalleryEntry, type PortfolioProject } from "../projects";
 import type { PortfolioPageData } from "../_lib/pagination";
 import usePortfolioPages from "../_lib/usePortfolioPages";
-import PortfolioMasonryGallery from "./portfolioMasonryGallery";
+import PortfolioCardGrid from "./portfolioCardGrid";
 import PortfolioListPagination from "./portfolioListPagination";
 import ProjectDetailsDialog from "./projectDetailsDialog";
 import PortfolioCircularGallery from "./portfolioCircularGallery";
@@ -75,7 +75,7 @@ export default function ProjectShowcase({ firstPage, initialSelectedProject }: {
           exit={{ opacity: reducedMotion ? 1 : 0, y: reducedMotion ? 0 : -5, transition: { duration: reducedMotion ? 0 : .14, ease: "easeIn" } }}
           transition={{ duration: reducedMotion ? 0 : .28, ease: [.16, 1, .3, 1] }}>
           {view === "gallery" ? <PortfolioCircularGallery entries={entries} total={total} hasMore={hasMore} loading={loading} error={error} onLoadMore={loadMore} onOpen={openEntry} /> : <>
-            <PortfolioMasonryGallery projects={projects} onOpen={(project) => openProject(project, -1)} />
+            <PortfolioCardGrid projects={projects} onOpen={(project) => openProject(project, -1)} />
             <PortfolioListPagination hasMore={hasMore} loading={loading} error={error} onLoadMore={loadMore} />
           </>}
         </motion.div>
