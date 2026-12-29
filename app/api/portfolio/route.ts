@@ -6,7 +6,7 @@ import { authOptions } from "@/app/lib/authOptions";
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { isPortfolioId, parsePortfolioInput, PortfolioValidationError } from "@/app/portfolio/_lib/projectInput";
-import { getPublicPortfolioPage, savePortfolioProject, deletePortfolioProject } from "@/app/portfolio/_lib/projectRepository";
+import { PortfolioConflictError, getPublicPortfolioPage, savePortfolioProject, deletePortfolioProject } from "@/app/portfolio/_lib/projectRepository";
 import { PORTFOLIO_CACHE_TAG } from "@/app/portfolio/_lib/pagination";
 
 /** 공개 페이지의 다음 묶음을 SSR 첫 페이지와 동일한 커서 조회로 반환한다. */
@@ -32,12 +32,13 @@ export async function POST(req: NextRequest) {
     const editing = body.id !== undefined;
     if (editing && !isPortfolioId(body.id)) throw new PortfolioValidationError("프로젝트 ID가 올바르지 않습니다.");
     const input = parsePortfolioInput(body.project, process.env.NEXT_PUBLIC_DEMO === "true");
-    const saved = await savePortfolioProject(editing ? body.id : randomUUID(), input, editing);
+    const saved = await savePortfolioProject(editing ? body.id : randomUUID(), input, editing, body.expectedUpdatedAt);
     if (!saved) return apiFailure(404, "존재하지 않는 프로젝트입니다.");
     revalidatePath("/portfolio");
     revalidateTag(PORTFOLIO_CACHE_TAG);
     return apiSuccess({ data: saved }, editing ? feedback.portfolioUpdated : feedback.portfolioCreated, editing ? 200 : 201);
   } catch (error) {
+    if (error instanceof PortfolioConflictError) return apiFailure(409, "프로젝트가 변경되었거나 삭제되었습니다. 새로고침 후 확인해주세요.");
     if (error instanceof PortfolioValidationError) return apiFailure(400, error.message);
     if (error instanceof SyntaxError) return apiFailure(400, "요청 형식이 올바르지 않습니다.");
     return apiServerFailure("포트폴리오를 저장하지 못했습니다.", error);

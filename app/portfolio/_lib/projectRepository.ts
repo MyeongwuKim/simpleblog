@@ -7,7 +7,8 @@ import { unstable_cache } from "next/cache";
 import { PORTFOLIO_CACHE_TAG, PORTFOLIO_PAGE_SIZE, type PortfolioPageData } from "./pagination";
 import { activityKey, type GithubActivity } from "./githubActivity";
 
-export type ManagedPortfolioProject = PortfolioProject & { isPublished: boolean; githubRepository?: string | null; githubBranch?: string | null };
+export class PortfolioConflictError extends Error {}
+export type ManagedPortfolioProject = PortfolioProject & { updatedAt?: string; isPublished: boolean; githubRepository?: string | null; githubBranch?: string | null };
 export type ManagedPortfolioSummary = Pick<ManagedPortfolioProject, "id" | "name" | "description" | "startMonth" | "endMonth" | "isCompleted" | "isPublished"> & { poster: string };
 
 function toProject(record: PortfolioProjectRecord): ManagedPortfolioProject {
@@ -51,7 +52,7 @@ export async function getManagedPortfolioProjects(): Promise<ManagedPortfolioPro
 /** 수정 화면에서는 공개 여부와 관계없이 선택한 ID 한 건만 조회한다. 데모의 정적 프로젝트는 저장본이 없을 때만 사용한다. */
 export async function getManagedPortfolioProject(id: string): Promise<ManagedPortfolioProject | null> {
   const record = await db.portfolioProjectRecord.findUnique({ where: { id } });
-  if (record) return toProject(record);
+  if (record) return { ...toProject(record), updatedAt: record.updatedAt.toISOString() };
   const demo = getDemoProjects().find((project) => project.id === id);
   return demo ? { ...demo, isPublished: true } : null;
 }
@@ -105,7 +106,8 @@ export async function getPublicPortfolioProject(id: string): Promise<PortfolioPr
 
 /** 공급받은 대표·상세 이미지 주소를 한 프로젝트 안에서 보관한다. 운영 신규 이미지는 Cloudflare 저장소에서만 받는다. 기존 주소는 수정 시 그대로 유지할 수 있다. */
 function validateHostedMedia(input: PortfolioInput, existing: PortfolioProjectRecord | null) {
-  if (process.env.NEXT_PUBLIC_DEMO === "true") return;
+  if (process.env.NEXT_PUBLIC_DEMO === "true") return [];
+  const added = new Set<string>();
   const retained = new Set(existing ? [existing.poster, ...existing.frames.flatMap((frame) => [frame.src, frame.galleryPoster])] : []);
   const addresses = [input.media.poster, ...input.media.frames.flatMap((frame) => [frame.src, ...(frame.galleryPoster ? [frame.galleryPoster] : [])])];
   const prefix = `${CLOUDFLARE_IMAGE_DELIVERY_BASE}/`;
@@ -114,7 +116,9 @@ function validateHostedMedia(input: PortfolioInput, existing: PortfolioProjectRe
     if (!address.startsWith(prefix) || !/^[a-f0-9-]{36}\/public$/i.test(address.slice(prefix.length))) {
       throw new PortfolioValidationError("포트폴리오 이미지는 파일로 업로드해주세요.");
     }
+    added.add(address.slice(prefix.length, -"/public".length));
   }
+  return [...added];
 }
 
 /** 기간을 생략한 이전 편집기에서 상태만 바꾸면 새 상태와 맞지 않는 기간 정보만 지운다. */
@@ -126,11 +130,13 @@ function periodForSave(input: PortfolioInput, existing: PortfolioProjectRecord |
 }
 
 /** 검증된 폼을 저장한다. 존재하지 않는 임의 수정 ID는 생성하지 않는다. */
-export async function savePortfolioProject(id: string, input: PortfolioInput, editing: boolean) {
+export async function savePortfolioProject(id: string, input: PortfolioInput, editing: boolean, expectedUpdatedAt?: string) {
   const demoProject = editing && getDemoProjects().some((project) => project.id === id);
   const existing = editing ? await db.portfolioProjectRecord.findUnique({ where: { id } }) : null;
   if (editing && !demoProject && !existing) return null;
-  validateHostedMedia(input, existing);
+  if (existing && expectedUpdatedAt !== undefined && existing.updatedAt.toISOString() !== expectedUpdatedAt)
+    throw new PortfolioConflictError();
+  const added = validateHostedMedia(input, existing);
   const data = {
     name: input.name, kind: input.kind, description: input.description, stack: input.stack, href: input.href,
     poster: input.media.poster, video: input.media.video ?? null, frames: input.media.frames, highlights: input.highlights,
@@ -141,14 +147,30 @@ export async function savePortfolioProject(id: string, input: PortfolioInput, ed
   };
   try {
     // 정적 데모만 처음 수정할 때 생성하며, 실제 프로젝트의 수정은 삭제된 레코드를 되살리지 않는다.
-    const saved = demoProject
-      ? await db.portfolioProjectRecord.upsert({ where: { id }, create: { id, ...data }, update: data })
-      : editing
-        ? await db.portfolioProjectRecord.update({ where: { id }, data })
-        : await db.portfolioProjectRecord.create({ data: { id, ...data } });
+    const save = (tx: Prisma.TransactionClient) => demoProject
+      ? tx.portfolioProjectRecord.upsert({ where: { id }, create: { id, ...data }, update: data })
+      : existing
+        ? tx.portfolioProjectRecord.update({ where: { id, updatedAt: existing.updatedAt }, data: {
+            ...data, updatedAt: new Date(Math.max(Date.now(), existing.updatedAt.getTime() + 1)),
+          } })
+        : tx.portfolioProjectRecord.create({ data: { id, ...data } });
+    // 정리 작업과 같은 행을 갱신해 새 연결과 삭제 대기 전환이 동시에 성공하지 않게 한다.
+    const saved = added.length ? await db.$transaction(async tx => {
+      const available = await tx.image.updateMany({
+        where: { imageId: { in: added }, OR: [
+          { cleanupPending: false }, { cleanupPending: null }, { cleanupPending: { isSet: false } },
+        ] },
+        data: { cleanupPending: false },
+      });
+      if (available.count !== added.length) throw new PortfolioValidationError("만료된 이미지를 다시 업로드해주세요.");
+      return save(tx);
+    }) : await save(db);
     return toProject(saved);
   } catch (error) {
-    if (editing && error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") return null;
+    if (editing && error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+      if (expectedUpdatedAt !== undefined) throw new PortfolioConflictError();
+      return null;
+    }
     throw error;
   }
 }

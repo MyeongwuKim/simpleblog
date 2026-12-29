@@ -29,6 +29,8 @@ export default function PortfolioEditor({ project, returnToDetail = false }: { p
   const { openToast } = useUI();
   const queryClient = useQueryClient();
   const returnUrl = project && returnToDetail && project.isPublished ? `/portfolio?project=${project.id}` : "/portfolio/manage";
+  // 편집 중 서버 데이터가 갱신되어도 폼을 처음 연 버전으로 충돌을 검사한다.
+  const initialVersion = useRef(project?.updatedAt);
   const [name, setName] = useState(project?.name ?? "");
   const [kind, setKind] = useState<"web" | "mobile">(project?.kind ?? "web");
   const [isCompleted, setCompleted] = useState(project?.isCompleted ?? true);
@@ -134,7 +136,7 @@ export default function PortfolioEditor({ project, returnToDetail = false }: { p
         const { uploadPortfolioDrafts } = await import("../_lib/portfolioMediaDraft");
         uploaded = await uploadPortfolioDrafts(uploaded, (next) => { setPoster(next.poster); setFrames(next.frames); });
       }
-      const result = await requestMutation<{ message?: string }>("/api/portfolio", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...(project && { id: project.id }), project: buildInput(uploaded.poster.url, uploaded.frames) }) });
+      const result = await requestMutation<{ message?: string }>("/api/portfolio", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...(project && { id: project.id, expectedUpdatedAt: initialVersion.current }), project: buildInput(uploaded.poster.url, uploaded.frames) }) });
       openToast(false, result.message ?? (project ? feedback.portfolioUpdated : feedback.portfolioCreated));
       queryClient.removeQueries({ queryKey: PORTFOLIO_QUERY_KEY, exact: true });
       router.push(isPublished ? returnUrl : "/portfolio/manage"); router.refresh();

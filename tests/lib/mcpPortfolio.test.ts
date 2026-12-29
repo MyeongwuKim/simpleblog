@@ -4,7 +4,7 @@ import { db } from "@/app/lib/db";
 import { revalidatePath,revalidateTag } from "next/cache";
 import { PORTFOLIO_CACHE_TAG } from "@/app/portfolio/_lib/pagination";
 import type { McpConfig } from "@/app/lib/server/mcpAuthPrimitives";
-jest.mock("@/app/lib/db",()=>({db:{
+jest.mock("@/app/lib/db",()=>({db:{image:{create:jest.fn()},
   portfolioProjectRecord:{create:jest.fn(),findFirst:jest.fn(),findMany:jest.fn(),findUnique:jest.fn(),updateMany:jest.fn(),findUniqueOrThrow:jest.fn()},
   $transaction:jest.fn(),
 }}));
@@ -34,7 +34,7 @@ test("list and get use the portfolio collection with read-only scope",async()=>{
 test("authorized update patches only provided content and invalidates portfolio cache",async()=>{
   await expect(call("update_portfolio_project",patch)).resolves.toMatchObject({project:{description:"새 소개",githubRepository:record.githubRepository},cacheInvalidated:true});
   const req=mock.updateMany.mock.calls[0][0];
-  expect(req.where).toEqual({id,updatedAt});
+  expect(req.where).toEqual({id,updatedAt,isPublished:true});
   expect(Object.keys(req.data).sort()).toEqual(["description","updatedAt"]);
   expect(req.data.description).toBe("새 소개");
   expect(revalidateTag).toHaveBeenCalledWith(PORTFOLIO_CACHE_TAG);
@@ -92,4 +92,82 @@ test("rejects read-only, publish injection, invalid fields and duplicates before
 test("optional completion and owner repo are normalized, but project remains private",async()=>{
   await call("create_portfolio_project",{...createArgs,is_completed:true,github_repository:"https://github.com/MyeongwuKim/RouteOne",github_branch:"develop"});
   expect(mock.create.mock.calls[0][0].data).toMatchObject({isPublished:false,isCompleted:true,githubRepository:"myeongwukim/routeone",githubBranch:"develop"});
+});
+
+const version={project_id:id,expected_updated_at:updatedAt.toISOString(),confirm_public_update:true};
+const file={file_id:"file-123",download_url:"https://files.oaiusercontent.com/test?secret=private"};
+const upload={...version,target:"poster",file};
+const frames=[{label:"A",src:"a",galleryPoster:"gallery"},{label:"B",src:"b",galleryPoster:null}];
+const current={...record,poster:"cover",frames};
+const originalEnv=process.env;
+const originalFetch=global.fetch;
+describe("portfolio image tools",()=>{
+  const request=jest.fn();
+  beforeEach(()=>{
+    process.env={...originalEnv,NEXT_PUBLIC_DEMO:"false",CF_TOKEN:"test",CF_ACCOUNT:"test"};
+    global.fetch=request.mockReset();
+    mock.findUnique.mockResolvedValue(current);
+    mock.findUniqueOrThrow.mockImplementation(async()=>({...current,...mock.updateMany.mock.calls[0][0].data}));
+  });
+  afterEach(()=>{process.env=originalEnv;global.fetch=originalFetch;});
+  test("uploads a ChatGPT file and connects the Cloudflare URL without retaining download credentials",async()=>{
+    request.mockResolvedValueOnce(new Response(Buffer.from("89504e470d0a1a0a","hex")))
+      .mockResolvedValueOnce(Response.json({success:true,result:{id}}));
+    const result=await call("upload_portfolio_image",upload);
+    expect(result).toMatchObject({project:{poster:expect.stringContaining("/"+id+"/public"),frames}});
+    expect(JSON.stringify(result)).not.toContain("secret");
+    expect(db.image.create).toHaveBeenCalledWith({data:{postId:null,imageId:id}});
+    expect(request.mock.calls[0][1]).toMatchObject({redirect:"error"});
+    expect(mock.updateMany.mock.calls[0][0].where).toEqual({id,updatedAt,isPublished:true});
+  });
+  test("reorders whole frames, removes one or swaps the cover like the editor",async()=>{
+    const edit=(args:object)=>call("edit_portfolio_images",{...version,...args});
+    await expect(edit({action:"reorder",order:[2,1]})).resolves.toMatchObject({project:{frames:[frames[1],frames[0]]}});
+    mock.updateMany.mockClear();
+    await expect(edit({action:"remove",position:2})).resolves.toMatchObject({project:{frames:[frames[0]]}});
+    mock.updateMany.mockClear();
+    await expect(edit({action:"promote",position:2})).resolves.toMatchObject({project:{poster:"b",frames:[frames[0],{src:"cover"}]}});
+    for(const args of [{action:"reorder",order:[1,1]},{action:"reorder",order:[1]},{action:"remove",position:0},{action:"remove",position:3},{action:"remove",position:1,order:[1]}]){
+      await expect(edit(args)).rejects.toThrow();
+    }
+    expect(request).not.toHaveBeenCalled();
+  });
+  test("checks scope, publication approval, version, URL and frame limit before transfer",async()=>{
+    await expect(call("upload_portfolio_image",upload,false)).rejects.toThrow("권한");
+    await expect(call("edit_portfolio_images",{...version,action:"remove",position:1},false)).rejects.toThrow("권한");
+    for(const extra of [{confirm_public_update:false},{expected_updated_at:new Date(0).toISOString()},{target:"frame",position:3},{poster:"other"}]){
+      await expect(call("upload_portfolio_image",{...upload,...extra})).rejects.toThrow();
+    }
+    for(const download_url of ["https://files.oaiusercontent.com.example.org","http://files.oaiusercontent.com","https://localhost","https://x@files.oaiusercontent.com"]){
+      await expect(call("upload_portfolio_image",{...upload,file:{...file,download_url}})).rejects.toThrow("첨부");
+    }
+    mock.findUnique.mockResolvedValue({...current,frames:[...frames,...frames,...frames]});
+    await expect(call("upload_portfolio_image",{...upload,target:"frame"})).rejects.toThrow("6개");
+    expect(request).not.toHaveBeenCalled();
+    expect(mock.updateMany).not.toHaveBeenCalled();
+  });
+  test("blocks invalid signatures, mismatched MIME and oversized streams without uploading",async()=>{
+    for(const response of [new Response("<svg/>"),new Response(Buffer.from("ffd8ff","hex"),{headers:{"content-type":"image/png"}}),new Response(new Uint8Array(4194305))]){
+      request.mockResolvedValueOnce(response);
+      await expect(call("upload_portfolio_image",upload)).rejects.toThrow();
+    }
+    expect(request).toHaveBeenCalledTimes(3);
+    expect(mock.updateMany).not.toHaveBeenCalled();
+  });
+  test("appends a labeled frame and retains a tracked upload when a concurrent save wins",async()=>{
+    const args={...upload,target:"frame",label:"목록"};
+    const transfer=()=>request.mockResolvedValueOnce(new Response(Buffer.from("ffd8ff","hex")))
+      .mockResolvedValueOnce(Response.json({success:true,result:{id}}));
+    transfer();
+    await expect(call("upload_portfolio_image",args)).resolves.toMatchObject({project:{
+      poster:"cover",frames:[...frames,{label:"목록",src:expect.stringContaining(id)}],
+    }});
+    jest.clearAllMocks();
+    transfer();
+    mock.updateMany.mockResolvedValueOnce({count:0});
+    await expect(call("upload_portfolio_image",{...args,position:1})).rejects.toThrow("변경");
+    expect(db.image.create).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(revalidateTag).not.toHaveBeenCalled();
+  });
 });

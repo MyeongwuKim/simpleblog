@@ -22,7 +22,7 @@ export const tools=[
   ...portfolioTools
 ].map(tool=>{
   const securitySchemes=[{type:"oauth2" as const,scopes:tool.annotations.readOnlyHint?["blog:read"]:["blog:read","blog:write"]}];
-  return {...tool,securitySchemes,_meta:{securitySchemes}};
+  return {...tool,securitySchemes,_meta:{...("_meta" in tool ? tool._meta : {}),securitySchemes}};
 });
 const summarySelect={id:true,title:true,slug:true,preview:true,isTemp:true,createdAt:true,updatedAt:true,collectionId:true} as const;
 const detailSelect={...summarySelect,content:true,tagIds:true,tag:{select:{body:true}},thumbnail:true} as const;
