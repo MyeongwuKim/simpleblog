@@ -109,6 +109,9 @@ const originalEnv=process.env;
 const originalFetch=global.fetch;
 describe("portfolio image tools",()=>{
   const request=jest.fn();
+  let log: jest.SpyInstance;
+  beforeEach(()=>{log=jest.spyOn(console,"info").mockImplementation(()=>{});});
+  afterEach(()=>{log.mockRestore();});
   beforeEach(()=>{
     process.env={...originalEnv,NEXT_PUBLIC_DEMO:"false",CF_TOKEN:"test",CF_ACCOUNT:"test"};
     global.fetch=request.mockReset();
@@ -132,6 +135,27 @@ describe("portfolio image tools",()=>{
       expect(request).not.toHaveBeenCalled();
       expect(mock.updateMany).not.toHaveBeenCalled();
     });
+  test("server logs only attachment shape and hostname even on validation failure",async()=>{
+    const file={
+      file_name:"private.png",file_id:"file-private",mime_type:"image/png",
+      download_url:"https://user:password@storage.example.org:444/private.png?sig=token#fragment",
+    };
+    await expect(call("upload_portfolio_image",{...upload,file},false)).rejects.toThrow("권한");
+    expect(log).not.toHaveBeenCalled();
+    await expect(call("upload_portfolio_image",{...upload,file})).rejects.toThrow("ATTACHMENT_URL_INVALID");
+    await expect(call("upload_portfolio_image",{...upload,file:{download_url:"sediment://file-private",file_id:"file-private"}})).rejects.toThrow("ATTACHMENT_UNRESOLVED");
+    await expect(call("upload_portfolio_image",{...upload,file:"/mnt/data/private.png"})).rejects.toThrow("ATTACHMENT_UNRESOLVED");
+    await expect(call("upload_portfolio_image",{...upload,file:{"secret-key":"secret-value",download_url:null}})).rejects.toThrow();
+    await expect(call("upload_portfolio_image",{...upload,file:{file_id:"file-private",download_url:"https://file-private"}})).rejects.toThrow("ATTACHMENT_HOST_BLOCKED");
+    expect(log.mock.calls).toEqual([
+      ["[mcp.portfolio.attachment]",{file:{file_name:"string",file_id:"string",mime_type:"string",download_url:"string"},hostname:"storage.example.org"}],
+      ["[mcp.portfolio.attachment]",{file:{download_url:"string",file_id:"string"},hostname:null}],
+      ["[mcp.portfolio.attachment]",{file:"string",hostname:null}],
+      ["[mcp.portfolio.attachment]",{file:{download_url:"null",unknownFields:1},hostname:null}],
+      ["[mcp.portfolio.attachment]",{file:{file_id:"string",download_url:"string"},hostname:null}],
+    ]);
+    expect(request).not.toHaveBeenCalled();
+  });
   test("an unsupported host is rejected without exposing the signed path or query",async()=>{
     const download_url="https://storage.example.org/private?sig=secret";
     const result=call("upload_portfolio_image",{...upload,file:{...file,download_url}});

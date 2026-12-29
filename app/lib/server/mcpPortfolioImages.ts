@@ -5,6 +5,36 @@ import { detectImageType, uploadPortfolioImage } from "./portfolioUpload";
 
 type Media = Pick<PortfolioProjectRecord, "poster" | "frames">;
 
+const fileFields = ["download_url", "file_id", "file_name", "mime_type"];
+
+/** 첨부 값은 출력하지 않고 null과 배열도 일반 객체와 구분한다. */
+function fieldType(value: unknown) {
+  return value === null ? "null" : Array.isArray(value) ? "array" : typeof value;
+}
+
+/** 권한과 프로젝트 검사를 통과한 요청의 파일 구조만 남긴다. 임의 필드명도 민감할 수 있어 개수로 대체한다. */
+function logAttachment(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    console.info("[mcp.portfolio.attachment]", { file: fieldType(value), hostname: null });
+    return;
+  }
+  const input = object(value);
+  const keys = Object.keys(input);
+  const fields = keys.filter(key => fileFields.includes(key));
+  const file = Object.fromEntries(fields.map(key => [key, fieldType(input[key])]));
+  const unknownFields = keys.length - fields.length;
+  const raw = input.download_url;
+  // 파일 ID도 URI 형식일 수 있으므로 HTTP(S) 주소에서만 호스트를 추출한다.
+  const host = typeof raw === "string" && raw.length <= 16384 && /^https?:\/\//i.test(raw) && URL.canParse(raw)
+    ? new URL(raw).hostname : null;
+  // 호스트 자리에 파일 ID나 임의 문자열을 넣은 요청은 로그에서 제외한다.
+  const hostname = host && host.includes(".") && host.length <= 253 && /^[a-z0-9.-]+$/i.test(host) &&
+    !(typeof input.file_id === "string" && host.split(".").includes(input.file_id.toLowerCase())) ? host : null;
+  console.info("[mcp.portfolio.attachment]", {
+    file: unknownFields ? { ...file, unknownFields } : file, hostname,
+  });
+}
+
 /** 경로나 파일 ID만으로는 원격 서버가 첨부 파일에 접근할 수 없다. */
 function unresolvedAttachment(): never {
   return fail("[ATTACHMENT_UNRESOLVED] ChatGPT가 첨부 파일의 임시 다운로드 URL과 ID를 전달하지 않았습니다. 경로나 ID로 재시도하지 말고 SimpleBlog 도구를 새로고침한 뒤 이미지를 다시 첨부해주세요.");
@@ -14,7 +44,7 @@ function unresolvedAttachment(): never {
 function attachmentUrl(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return unresolvedAttachment();
   const file = object(value);
-  validateKeys(file, ["download_url", "file_id", "file_name", "mime_type"]);
+  validateKeys(file, fileFields);
   const raw = file.download_url;
   if (typeof file.file_id !== "string" || !file.file_id.trim() || typeof raw !== "string" ||
       !/^https?:\/\//i.test(raw) || raw === file.file_id) return unresolvedAttachment();
@@ -34,6 +64,7 @@ function attachmentUrl(value: unknown) {
 
 /** ChatGPT 임시 링크에서만 읽는다. 리디렉션은 따르지 않고 길이 헤더가 없어도 수신량을 제한한다. */
 async function downloadImage(value: unknown) {
+  logAttachment(value);
   const { url, mimeType } = attachmentUrl(value);
   const response = await fetch(url, { redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15000) })
     .catch(() => fail("[ATTACHMENT_FETCH_FAILED] 첨부 파일 다운로드에 실패했습니다. 연결 상태를 확인하고 다시 첨부해주세요."));

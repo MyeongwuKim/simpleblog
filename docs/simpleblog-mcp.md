@@ -43,7 +43,13 @@ ChatGPT가 최상위 `file` 인수에 `download_url`과 `file_id`를 함께 전�
 | ATTACHMENT_HOST_BLOCKED | 다운로드 호스트 또는 경로가 허용 범위 밖입니다. 확인이 필요하면 호스트명만 공유하세요. |
 | ATTACHMENT_FETCH_FAILED | 연결 실패, 리디렉션 또는 다운로드 응답 오류입니다. 403 등 응답 상태가 있으면 함께 확인하세요. |
 
-서명된 URL, 쿼리 문자열, 파일 ID, 토큰은 진단 자료에 포함하지 마세요.
+Vercel Runtime Logs에서 `/mcp` 요청을 선택하고 `[mcp.portfolio.attachment]`를 검색합니다. 권한과 프로젝트 검사를 통과하면 파일 주소 검증 직전에 한 번 기록됩니다. 예를 들어 다음 로그는 두 필드가 문자열로 전달됐지만 HTTP(S) 호스트를 확인할 수 없었다는 뜻입니다.
+
+```json
+{"file":{"download_url":"string","file_id":"string"},"hostname":null}
+```
+
+알 수 없는 필드는 이름과 값 대신 `unknownFields` 개수만 표시합니다. 서명된 URL, 쿼리 문자열, 파일 ID, 토큰은 진단 자료에 포함하지 마세요.
 
 ### 게시글 관리
 
