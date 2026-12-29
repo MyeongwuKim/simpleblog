@@ -163,6 +163,40 @@ describe("portfolio image tools",()=>{
     await expect(result).rejects.not.toThrow(/private|secret|file-123/);
     expect(request).not.toHaveBeenCalled();
   });
+  const blobHost="oaisdmntprnznorth.blob.core.windows.net";
+  const sas="sv=2024-11-04&sr=b&sp=r&se=2099-01-01T00%3A00%3A00Z&sig=test-only%2Bsignature%3D";
+  const blobUrl=`https://${blobHost}/private/attachment.png?${sas}`;
+  test.each([blobUrl,blobUrl.replace("attachment.png","folder%2Fattachment.png")])(
+    "accepts a signed blob from the observed ChatGPT Azure account without logging its path or SAS",async signedUrl=>{
+    request.mockResolvedValueOnce(new Response(Buffer.from("89504e470d0a1a0a","hex"),{headers:{"content-type":"application/octet-stream"}}))
+      .mockResolvedValueOnce(Response.json({success:true,result:{id}}));
+    const result=await call("upload_portfolio_image",{...upload,file:{...file,download_url:signedUrl}});
+    expect(result).toMatchObject({project:{poster:expect.stringContaining("/"+id+"/public")}});
+    expect(request.mock.calls[0][0].href).toBe(signedUrl);
+    expect(request.mock.calls[0][1]).toMatchObject({redirect:"error",cache:"no-store"});
+    expect(request.mock.calls[0][1].headers).toBeUndefined();
+    expect(log.mock.calls).toEqual([["[mcp.portfolio.attachment]",{
+      file:{download_url:"string",file_id:"string"},hostname:blobHost,
+    }]]);
+    expect(JSON.stringify(result)).not.toMatch(/attachment.png|signature|sig=/);
+  });
+  test("rejects other storage accounts, lookalikes, invalid paths and unsigned or non-read blob links before fetching",async()=>{
+    for(const download_url of [
+      blobUrl.replace(blobHost,"unrelated.blob.core.windows.net"),
+      blobUrl.replace(blobHost,"oaisdmntprfake.blob.core.windows.net"),
+      blobUrl.replace(blobHost,blobHost+".example.org"),
+      blobUrl.replace("/attachment.png",""),blobUrl.replace("/attachment.png","/"),
+      blobUrl.replace("/attachment.png","/%2F"),blobUrl.replace("attachment.png","..%2Fprivate"),blobUrl.replace(sas,""),
+      blobUrl.replace("sr=b","sr=c"),blobUrl.replace("sp=r","sp=rw"),
+      blobUrl.replace("sig=","other="),blobUrl+"&sig=other",blobUrl+"&comp=list",
+      blobUrl.replace("https:","http:"),blobUrl.replace(blobHost,blobHost+":4040"),
+      "https://chatgpt.com/backend-api/estuary/other",
+    ]){
+      await expect(call("upload_portfolio_image",{...upload,file:{...file,download_url}})).rejects.toThrow("ATTACHMENT_");
+    }
+    expect(request).not.toHaveBeenCalled();
+    expect(mock.updateMany).not.toHaveBeenCalled();
+  });
   test("tools/call forwards the full file object, never the owner token, to the download step",async()=>{
     const invoke=async(file:unknown)=>{
       const response=await POST(new Request("https://blog.example.com/mcp",{
