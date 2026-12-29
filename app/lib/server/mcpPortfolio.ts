@@ -37,10 +37,13 @@ export const portfolioTools=[
   },["project_id","expected_updated_at"]),annotations:{readOnlyHint:false,destructiveHint:true,idempotentHint:false,openWorldHint:false}},
   {
     name:"upload_portfolio_image",
-    description:"사용자가 첨부한 JPG·PNG·WebP 한 장(최대 4MB)을 공개 URL로 Cloudflare에 올립니다. poster는 대표를 교체하고 frame은 상세 끝에 추가합니다(최대 6장). position을 주면 해당 상세 이미지를 교체합니다(1부터). 공개 프로젝트는 변경을 보여주고 명시적 승인 후 confirm_public_update=true를 사용하세요.",
+    description:"사용자가 첨부한 JPG·PNG·WebP 한 장(최대 4MB)을 공개 URL로 Cloudflare에 올립니다. file에는 ChatGPT의 원본 첨부 파일을 선택하세요. download_url을 경로나 파일 ID로 직접 구성하지 마세요. poster는 대표를 교체하고 frame은 상세 끝에 추가합니다(최대 6장). position을 주면 해당 상세 이미지를 교체합니다(1부터). 공개 프로젝트는 변경을 보여주고 명시적 승인 후 confirm_public_update=true를 사용하세요.",
     inputSchema:schema({
       ...imageVersion, target:{...string,enum:["poster","frame"]}, position, label:{...string,maxLength:80},
-      file:schema({download_url:string,file_id:string,mime_type:string,file_name:string},["download_url","file_id"]),
+      file:{
+        ...schema({download_url:string,file_id:string,mime_type:string,file_name:string},["download_url","file_id"]),
+        description:"ChatGPT 첨부 파일 참조. 호스트가 임시 HTTPS download_url과 file_id를 함께 전달합니다. 직접 값을 만들거나 사용자에게 링크를 요구하지 마세요.",
+      },
     },["project_id","expected_updated_at","target","file"]),
     annotations:imageWrite, _meta:{"openai/fileParams":["file"]},
   },

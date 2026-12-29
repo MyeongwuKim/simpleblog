@@ -1,9 +1,15 @@
 /** @jest-environment node */
+import { POST } from "@/app/mcp/route";
 import { callBlogTool } from "@/app/lib/server/mcpPosts";
 import { db } from "@/app/lib/db";
 import { revalidatePath,revalidateTag } from "next/cache";
 import { PORTFOLIO_CACHE_TAG } from "@/app/portfolio/_lib/pagination";
 import type { McpConfig } from "@/app/lib/server/mcpAuthPrimitives";
+jest.mock("@/app/lib/server/mcpAuth",()=>({
+  mcpConfig:()=>({issuer:"https://blog.example.com"}),
+  authenticateMcp:async()=>({canWrite:true}),
+  oauthJson:(data:unknown)=>Response.json(data),
+}));
 jest.mock("@/app/lib/db",()=>({db:{image:{create:jest.fn()},
   portfolioProjectRecord:{create:jest.fn(),findFirst:jest.fn(),findMany:jest.fn(),findUnique:jest.fn(),updateMany:jest.fn(),findUniqueOrThrow:jest.fn()},
   $transaction:jest.fn(),
@@ -119,6 +125,49 @@ describe("portfolio image tools",()=>{
     expect(db.image.create).toHaveBeenCalledWith({data:{postId:null,imageId:id}});
     expect(request.mock.calls[0][1]).toMatchObject({redirect:"error"});
     expect(mock.updateMany.mock.calls[0][0].where).toEqual({id,updatedAt,isPublished:true});
+  });
+  test.each(["sandbox:/mnt/data/private.png","/mnt/data/private.png","sediment://file-private","file-private"])(
+    "an unresolved attachment %s is distinguished from a blocked download host",async download_url=>{
+      await expect(call("upload_portfolio_image",{...upload,file:{...file,download_url}})).rejects.toThrow("ATTACHMENT_UNRESOLVED");
+      expect(request).not.toHaveBeenCalled();
+      expect(mock.updateMany).not.toHaveBeenCalled();
+    });
+  test("an unsupported host is rejected without exposing the signed path or query",async()=>{
+    const download_url="https://storage.example.org/private?sig=secret";
+    const result=call("upload_portfolio_image",{...upload,file:{...file,download_url}});
+    await expect(result).rejects.toThrow("ATTACHMENT_HOST_BLOCKED");
+    await expect(result).rejects.not.toThrow(/private|secret|file-123/);
+    expect(request).not.toHaveBeenCalled();
+  });
+  test("tools/call forwards the full file object, never the owner token, to the download step",async()=>{
+    const invoke=async(file:unknown)=>{
+      const response=await POST(new Request("https://blog.example.com/mcp",{
+        method:"POST",headers:{"content-type":"application/json",authorization:"Bearer test-only"},
+        body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{
+          name:"upload_portfolio_image",arguments:{...upload,file},
+        }}),
+      }));
+      return (await response.json()).result;
+    };
+    for(const invalid of ["/mnt/data/a.png",{file_id:"file-private"},{download_url:"file-private"}]){
+      const denied=await invoke(invalid);
+      expect(denied.isError).toBe(true);
+      expect(denied.content[0].text).toContain("ATTACHMENT_UNRESOLVED");
+    }
+    expect(request).not.toHaveBeenCalled();
+    const attachment={...file,file_id:"sediment://file-123",file_name:"표지.png",mime_type:"image/png"};
+    request.mockResolvedValueOnce(new Response(null,{status:403}));
+    const expired=await invoke(attachment);
+    expect(expired.content[0].text).toContain("HTTP 403");
+    expect(JSON.stringify(expired)).not.toContain("secret");
+    expect(mock.updateMany).not.toHaveBeenCalled();
+    request.mockResolvedValueOnce(new Response(Buffer.from("89504e470d0a1a0a","hex"),{headers:{"content-type":"image/png"}}))
+      .mockResolvedValueOnce(Response.json({success:true,result:{id}}));
+    const saved=await invoke(attachment);
+    expect(saved.isError).toBe(false);
+    expect(JSON.parse(saved.content[0].text).project.poster).toContain("/"+id+"/public");
+    expect(request.mock.calls[1][0].href).toBe(file.download_url);
+    expect(request.mock.calls[1][1].headers).toBeUndefined();
   });
   test("reorders whole frames, removes one or swaps the cover like the editor",async()=>{
     const edit=(args:object)=>call("edit_portfolio_images",{...version,...args});
