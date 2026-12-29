@@ -28,14 +28,20 @@ export default function ProjectCard({ project, priority, onOpen }: ProjectCardPr
       <div className="portfolio-card-media" style={{ aspectRatio: coverRatio }}><PortfolioPreviewImages images={images} alt={`${project.name} 미리보기 화면`} priority={priority} active={hovered || focused}
         onCoverLoad={(width, height) => { if (width > 0 && height > 0) setCoverRatio(Math.max(.8, Math.min(2, width / height))); }} /></div>
       <div className="portfolio-card-copy">
-        <div>
-          <p className="portfolio-card-kind">{project.kind === "web" ? "웹 프로젝트" : "모바일 프로젝트"} <ProjectStatus isCompleted={project.isCompleted} /></p>
-          <h2>{project.name}</h2>
-          <ProjectPeriod project={project} />
-          <p className="portfolio-card-description">{project.description}</p>
-          <ul className="portfolio-card-technologies" aria-label="기술 스택">{project.stack.slice(0, 3).map((item) => <li key={item}>{item}</li>)}</ul>
+        <div className="portfolio-card-heading">
+          <div>
+            <p className="portfolio-card-kind">{project.kind === "web" ? "웹 프로젝트" : "모바일 프로젝트"} <ProjectStatus isCompleted={project.isCompleted} /></p>
+            <h2>{project.name}</h2>
+            <ProjectPeriod project={project} />
+          </div>
+          <span className="portfolio-card-arrow" aria-hidden="true"><FiArrowUpRight /></span>
         </div>
-        <span className="portfolio-card-arrow" aria-hidden="true"><FiArrowUpRight /></span>
+        <p className="portfolio-card-description">{project.description}</p>
+        {project.stack.length > 0 && (
+          <ul className="portfolio-card-technologies" aria-label="기술 스택">
+            {project.stack.slice(0, 3).map((item) => <li key={item}>{item}</li>)}
+          </ul>
+        )}
       </div>
       <button className="portfolio-card-trigger" type="button" aria-label={`${project.name} 상세 보기`} aria-haspopup="dialog"
         onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) setFocused(true); }}
