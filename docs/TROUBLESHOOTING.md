@@ -52,3 +52,30 @@ Cloudflare 전송은 DB 트랜잭션 밖에서 처리하고 프로젝트 저장 
 
 - `app/lib/server/mcpPortfolio.ts`, `app/lib/server/portfolioUpload.ts`, `app/portfolio/_lib/projectRepository.ts`, `app/api/cleanup/route.ts`
 - `tests/lib/mcpPortfolio.test.ts`, `tests/api/portfolio.test.ts`, `tests/api/imageLifecycle.test.ts`
+
+## ChatGPT 첨부 파일의 Azure 다운로드 호스트 차단
+
+### 문제
+
+사용자가 ChatGPT에 이미지를 첨부하고 upload_portfolio_image를 호출했지만 ATTACHMENT_HOST_BLOCKED가 반환됐다. Vercel 운영 로그에서 요청이 전달된 사실과 다운로드 호스트명을 확인했다.
+
+### 원인
+
+기존 서버는 files.openai.com, oaiusercontent.com 하위 도메인, chatgpt.com의 특정 경로만 허용했다. 실제 파일 주소의 호스트는 oaisdmntprnznorth.blob.core.windows.net이었다. 이 호스트는 경로와 관계없이 다운로드 전에 차단됐다.
+
+### 해결
+
+확인된 Azure 계정 하나만 추가했다. 다른 Azure 계정도 사용할 수 있는 공통 도메인이나 계정명 접두사는 허용하지 않았다. 컨테이너와 파일 경로, 단일 파일 읽기용 임시 서명(SAS)의 형식을 검사하고 서명 유효성 확인은 Azure에 맡긴다. HTTPS 전용, 리디렉션 차단, 파일 크기·형식 검사와 기존 권한 조건을 유지했다.
+
+### 개선 결과
+
+허용한 계정에서 파일 경로나 서명 형식이 맞지 않으면 ATTACHMENT_BLOB_INVALID로 구분한다. 진단 로그에는 파일 필드 구조와 호스트명만 남긴다.
+
+### 검증
+
+운영 로그에서 확인한 호스트에 테스트용 경로와 서명 매개변수를 조합해 수정 전 차단을 재현했다. 수정 후 모의 다운로드와 Cloudflare 등록이 통과했고 다른 계정, 유사 도메인, 서명 누락, 컨테이너 조회는 네트워크 호출 전에 차단됐다. 운영 로그에는 실제 경로나 쿼리가 없으므로 운영 첨부 파일로의 검증은 남아 있다.
+
+### 관련 코드
+
+- `app/lib/server/mcpPortfolioImages.ts`
+- `tests/lib/mcpPortfolio.test.ts`

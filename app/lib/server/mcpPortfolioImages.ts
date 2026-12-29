@@ -40,6 +40,31 @@ function unresolvedAttachment(): never {
   return fail("[ATTACHMENT_UNRESOLVED] ChatGPT가 첨부 파일의 임시 다운로드 URL과 ID를 전달하지 않았습니다. 경로나 ID로 재시도하지 말고 SimpleBlog 도구를 새로고침한 뒤 이미지를 다시 첨부해주세요.");
 }
 
+// 운영 첨부 요청에서 확인한 스토리지 계정만 허용한다. Azure 계정 접두사는 신뢰 기준이 아니다.
+const chatGptBlobHost = "oaisdmntprnznorth.blob.core.windows.net";
+
+/** 컨테이너 안의 단일 파일을 읽는 SAS 주소인지 검사한다. 서명과 만료 여부는 Azure가 검증한다. */
+function isReadOnlyBlobUrl(url: URL) {
+  if (url.hash) return false;
+  const [, container, ...parts] = url.pathname.split("/");
+  if (!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(container)) return false;
+  // 파일명 안의 인코딩된 경로 구분자도 검사하되 서명된 원본 주소는 변경하지 않는다.
+  try {
+    const segments = decodeURIComponent(parts.join("/")).split("/");
+    if (segments.some(part => !part || part === "." || part === ".." || /[\\\0]/.test(part))) return false;
+  } catch {
+    return false;
+  }
+
+  const query = url.searchParams;
+  if (query.has("comp") || query.has("restype")) return false;
+  for (const key of ["sv", "se", "sig", "sp", "sr"]) {
+    const values = query.getAll(key);
+    if (values.length !== 1 || !values[0].trim()) return false;
+  }
+  return query.get("sr") === "b" && query.get("sp") === "r";
+}
+
 /** 파일 선택과 URL 검증 실패를 구분한다. 서명된 경로, 쿼리, 파일 ID는 오류에 포함하지 않는다. */
 function attachmentUrl(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return unresolvedAttachment();
@@ -55,7 +80,10 @@ function attachmentUrl(value: unknown) {
   if (!url || url.protocol !== "https:" || url.username || url.password || url.port) {
     return fail("[ATTACHMENT_URL_INVALID] 첨부 파일의 안전한 HTTPS 다운로드 주소가 필요합니다.");
   }
-  if (!(url.hostname === "files.openai.com" || url.hostname.endsWith(".oaiusercontent.com") ||
+  if (url.hostname === chatGptBlobHost) {
+    if (!isReadOnlyBlobUrl(url))
+      return fail("[ATTACHMENT_BLOB_INVALID] 첨부 파일의 경로 또는 읽기 전용 임시 링크 형식이 올바르지 않습니다. 원본을 다시 첨부해주세요.");
+  } else if (!(url.hostname === "files.openai.com" || url.hostname.endsWith(".oaiusercontent.com") ||
         (url.hostname === "chatgpt.com" && url.pathname === "/backend-api/estuary/content"))) {
     return fail("[ATTACHMENT_HOST_BLOCKED] 허용되지 않은 첨부 파일 다운로드 호스트 또는 경로입니다. 전체 링크 대신 호스트명만 관리자에게 알려주세요.");
   }

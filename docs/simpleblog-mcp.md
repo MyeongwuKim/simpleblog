@@ -41,6 +41,7 @@ ChatGPT가 최상위 `file` 인수에 `download_url`과 `file_id`를 함께 전�
 | ATTACHMENT_UNRESOLVED | 경로·ID만 전달되었거나 파일 참조가 불완전합니다. 연결의 도구 목록을 새로고침하고 원본 파일을 다시 첨부하세요. |
 | ATTACHMENT_URL_INVALID | HTTPS 주소, 인증 정보나 별도 포트가 포함되었는지 확인하세요. |
 | ATTACHMENT_HOST_BLOCKED | 다운로드 호스트 또는 경로가 허용 범위 밖입니다. 확인이 필요하면 호스트명만 공유하세요. |
+| ATTACHMENT_BLOB_INVALID | 확인된 Azure 계정이지만 파일 경로나 단일 파일 읽기용 임시 서명 형식이 맞지 않습니다. 서명 값은 공유하지 마세요. |
 | ATTACHMENT_FETCH_FAILED | 연결 실패, 리디렉션 또는 다운로드 응답 오류입니다. 403 등 응답 상태가 있으면 함께 확인하세요. |
 
 Vercel Runtime Logs에서 `/mcp` 요청을 선택하고 `[mcp.portfolio.attachment]`를 검색합니다. 권한과 프로젝트 검사를 통과하면 파일 주소 검증 직전에 한 번 기록됩니다. 예를 들어 다음 로그는 두 필드가 문자열로 전달됐지만 HTTP(S) 호스트를 확인할 수 없었다는 뜻입니다.
