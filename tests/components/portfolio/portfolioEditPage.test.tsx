@@ -10,7 +10,7 @@ jest.mock("next/navigation", () => ({ notFound: () => mockNotFound() }));
 jest.mock("@/app/portfolio/_components/portfolioEditor", () => ({ __esModule: true, default: ({ project }: { project: { name: string } }) => <div>{project.name}</div> }));
 
 const id = "a12f978c-65d4-48ed-a99c-707d54082afe";
-const record = { id, name: "비공개 수정 대상", kind: "web", description: "설명", stack: [], href: "", poster: "/portfolio/simpleblog/posts.webp", video: null, frames: [], highlights: [], isPublished: false };
+const record = { id, updatedAt: new Date(0), name: "비공개 수정 대상", kind: "web", description: "설명", stack: [], href: "", poster: "/portfolio/simpleblog/posts.webp", video: null, frames: [], highlights: [], isPublished: false };
 const page = (target = id) => PortfolioEditPage({ params: Promise.resolve({ id: target }), searchParams: Promise.resolve({}) });
 const originalDemo = process.env.NEXT_PUBLIC_DEMO;
 beforeEach(() => { jest.clearAllMocks(); process.env.NEXT_PUBLIC_DEMO = "false"; mockFindMany.mockResolvedValue([record]); mockFindUnique.mockResolvedValue(record); });

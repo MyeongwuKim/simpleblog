@@ -14,12 +14,19 @@ const mockFindMany = jest.fn();
 const mockFindUnique = jest.fn();
 const mockCount = jest.fn();
 const mockCreate = jest.fn();
+const mockClaimImages = jest.fn();
+const mockCreateImage = jest.fn();
 const mockUpsert = jest.fn();
 const mockUpdate = jest.fn();
 const mockDeleteMany = jest.fn();
 jest.mock("next-auth", () => ({ getServerSession: () => mockSession() }));
 jest.mock("@/app/lib/authOptions", () => ({ authOptions: {} }));
-jest.mock("@/app/lib/db", () => ({ db: { portfolioProjectRecord: {
+jest.mock("@/app/lib/db", () => ({ db: {
+  $transaction: (run: (db: unknown) => unknown) => run({
+    image: { updateMany: mockClaimImages },
+    portfolioProjectRecord: { create: mockCreate, update: mockUpdate },
+  }),
+  image: { create: (...args: unknown[]) => mockCreateImage(...args) }, portfolioProjectRecord: {
   findMany: (...args: unknown[]) => mockFindMany(...args), findUnique: (...args: unknown[]) => mockFindUnique(...args), count: (...args: unknown[]) => mockCount(...args), create: (...args: unknown[]) => mockCreate(...args), upsert: (...args: unknown[]) => mockUpsert(...args), update: (...args: unknown[]) => mockUpdate(...args), deleteMany: (...args: unknown[]) => mockDeleteMany(...args),
 } } }));
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn(), revalidateTag: jest.fn(), unstable_cache: (fn: unknown) => fn }));
@@ -28,7 +35,7 @@ const coverId = "a8cdd11c-2baa-4a2e-a4b9-4d1fae0990a9";
 const coverUrl = `${CLOUDFLARE_IMAGE_DELIVERY_BASE}/${coverId}/public`;
 const project = { name: "새 프로젝트", kind: "web", description: "실제 프로젝트 소개", stack: ["React"], href: "https://example.com", media: { poster: coverUrl, frames: [] }, highlights: [], isPublished: true };
 function request(value: unknown) { return new NextRequest("http://localhost/api/portfolio", { method: "POST", body: JSON.stringify(value) }); }
-function dbRecord(id: string, published: boolean) { return { id, name: "저장된 프로젝트", kind: "web", description: "설명", stack: [], href: "", poster: "/portfolio/simpleblog/posts.webp", video: null, frames: [], highlights: [], isPublished: published }; }
+function dbRecord(id: string, published: boolean) { return { id, updatedAt: new Date(0), name: "저장된 프로젝트", kind: "web", description: "설명", stack: [], href: "", poster: "/portfolio/simpleblog/posts.webp", video: null, frames: [], highlights: [], isPublished: published }; }
 
 const originalDemo = process.env.NEXT_PUBLIC_DEMO;
 beforeEach(() => {
@@ -36,6 +43,7 @@ beforeEach(() => {
   process.env.NEXT_PUBLIC_DEMO = "false";
   mockSession.mockResolvedValue({ user: { name: "author" } });
   mockCount.mockResolvedValue(0);
+  mockClaimImages.mockImplementation(({where}) => ({count:where.imageId.in.length}));
 });
 afterEach(() => {
   if (originalDemo === undefined) delete process.env.NEXT_PUBLIC_DEMO;
@@ -146,24 +154,63 @@ test("이전에 저장된 이미지 주소는 수정 시 그대로 유지하고 
   expect(mockUpdate).toHaveBeenCalledTimes(1);
 });
 
-test("운영 파일 업로드는 Cloudflare에 전달하고 해당 저장소의 배달 주소를 반환한다", async () => {
-  const priorAccount = process.env.CF_ACCOUNT;
-  const priorToken = process.env.CF_TOKEN;
-  process.env.CF_ACCOUNT = "test-account";
-  process.env.CF_TOKEN = "test-token";
-  const fetchMock = jest.spyOn(global, "fetch").mockResolvedValueOnce(new Response(JSON.stringify({ success: true, result: { id: coverId } }), { status: 200 }));
-  try {
+describe("운영 포트폴리오 업로드", () => {
+  const fetchMock = jest.fn();
+  function sendFile(data: Buffer = Buffer.from([137,80,78,71,13,10,26,10,0])) {
     const form = new FormData();
-    form.set("file", new File([Buffer.from([137,80,78,71,13,10,26,10,0])], "cover.png", { type: "image/png" }));
-    const response = await upload(new NextRequest("http://localhost/api/portfolio/upload", { method: "POST", body: form }));
+    form.set("file", new File([new Uint8Array(data)], "cover.png", { type: "image/png" }));
+    return upload(new NextRequest("http://localhost/api/portfolio/upload", { method: "POST", body: form }));
+  }
+  beforeEach(() => {
+    jest.replaceProperty(process, "env", { ...process.env, CF_ACCOUNT: "test-account", CF_TOKEN: "test-token" });
+    fetchMock.mockReset();
+    jest.spyOn(global, "fetch").mockImplementation(fetchMock);
+  });
+  afterEach(() => { jest.restoreAllMocks(); });
+
+  test("Cloudflare 업로드 후 정리 대상에 기록하고 배달 주소를 반환한다", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ success: true, result: { id: coverId } }));
+    const response = await sendFile();
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: true, url: coverUrl });
     expect(fetchMock).toHaveBeenCalledWith("https://api.cloudflare.com/client/v4/accounts/test-account/images/v1", expect.objectContaining({ method: "POST", body: expect.any(FormData) }));
-  } finally {
-    fetchMock.mockRestore();
-    if (priorAccount === undefined) delete process.env.CF_ACCOUNT; else process.env.CF_ACCOUNT = priorAccount;
-    if (priorToken === undefined) delete process.env.CF_TOKEN; else process.env.CF_TOKEN = priorToken;
-  }
+    expect(mockCreateImage).toHaveBeenCalledWith({ data: { imageId: coverId, postId: null } });
+  });
+
+  test("정리 대상 기록에 실패하면 방금 올린 파일을 삭제하고 주소를 반환하지 않는다", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    fetchMock.mockResolvedValueOnce(Response.json({ success: true, result: { id: coverId } }))
+      .mockResolvedValueOnce(Response.json({ success: true }));
+    mockCreateImage.mockRejectedValueOnce(new Error("DB error"));
+    const response = await sendFile();
+    expect(response.status).toBe(502);
+    expect(await response.json()).not.toHaveProperty("url");
+    expect(fetchMock).toHaveBeenLastCalledWith(`https://api.cloudflare.com/client/v4/accounts/test-account/images/v1/${coverId}`, expect.objectContaining({ method: "DELETE" }));
+  });
+
+  test("잘못된 Cloudflare 응답의 ID를 저장하거나 삭제 요청에 쓰지 않는다", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    fetchMock.mockResolvedValueOnce(Response.json({ success: true, result: { id: "../invalid" } }));
+    expect((await sendFile()).status).toBe(502);
+    expect(mockCreateImage).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  test("이미 기록된 ID가 반환되면 기존 파일을 삭제하지 않는다", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    fetchMock.mockResolvedValueOnce(Response.json({ success: true, result: { id: coverId } }));
+    mockCreateImage.mockRejectedValueOnce(Object.assign(new Error("duplicate"), { code: "P2002" }));
+    expect((await sendFile()).status).toBe(502);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  test("MIME 불일치, 빈 파일, 4MB 초과 파일을 전송 전에 거부한다", async () => {
+    for (const invalid of [Buffer.from([255,216,255]), Buffer.alloc(0), Buffer.alloc(4 * 1024 * 1024 + 1)]) {
+      expect((await sendFile(invalid)).status).toBe(400);
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(mockCreateImage).not.toHaveBeenCalled();
+  });
 });
 
 test("존재하지 않는 프로젝트 수정은 새 레코드로 생성하지 않는다", async () => {
@@ -235,6 +282,7 @@ test("데모에서 실제 이미지 파일을 반환하고 SVG 파일은 거부�
     const result = await upload(new NextRequest("http://localhost/api/portfolio/upload", { method: "POST", body: form }));
     expect(result.status).toBe(200);
     expect((await result.json()).url).toMatch(/^data:image\/png;base64,/);
+    expect(mockCreateImage).not.toHaveBeenCalled();
     const bad = new FormData(); bad.set("file", new File(["<svg />"], "bad.svg", { type: "image/svg+xml" }));
     expect((await upload(new NextRequest("http://localhost/api/portfolio/upload", { method: "POST", body: bad }))).status).toBe(400);
   } finally { if (old === undefined) delete process.env.NEXT_PUBLIC_DEMO; else process.env.NEXT_PUBLIC_DEMO = old; }
@@ -279,4 +327,17 @@ test("수정 조회 이후 삭제된 프로젝트는 다시 생성하지 않고 
   expect((await save(request({ id, project }))).status).toBe(404);
   expect(mockCreate).not.toHaveBeenCalled();
   expect(mockUpsert).not.toHaveBeenCalled();
+});
+
+test("정리 중이거나 만료된 업로드는 새로 연결할 수 없다", async () => {
+  mockClaimImages.mockResolvedValueOnce({ count: 0 });
+  expect((await save(request({ project }))).status).toBe(400);
+  expect(mockCreate).not.toHaveBeenCalled();
+});
+
+test("관리자 폼을 연 뒤 MCP에서 이미지가 바뀌면 이전 폼으로 덮어쓸 수 없다", async () => {
+  const id = "ab5f978c-65d4-48ed-a99c-707d54082afe";
+  mockFindUnique.mockResolvedValueOnce({ ...dbRecord(id, true), updatedAt: new Date(1000) });
+  expect((await save(request({ id, expectedUpdatedAt: new Date(0).toISOString(), project }))).status).toBe(409);
+  expect(mockUpdate).not.toHaveBeenCalled();
 });

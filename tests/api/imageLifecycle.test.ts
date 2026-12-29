@@ -12,6 +12,7 @@ const mockImage = {
   deleteMany: jest.fn(),
 };
 const mockFindPost = jest.fn();
+const mockFindProject = jest.fn();
 const mockTransaction = jest.fn();
 
 jest.mock("@/app/lib/db", () => ({
@@ -21,6 +22,7 @@ jest.mock("@/app/lib/db", () => ({
       post: { findFirst: mockFindPost },
       profile: { findFirst: async () => null },
       collection: { findFirst: async () => null },
+      portfolioProjectRecord: { findFirst: mockFindProject },
       $transaction: mockTransaction,
     };
   },
@@ -55,6 +57,7 @@ function requestCleanup() {
 }
 
 test("24시간이 지난 미연결 이미지만 조회하고 사용 중이거나 도중에 연결된 이미지는 건너뛴다", async () => {
+  process.env.NEXT_PUBLIC_DEMO = "false";
   const now = new Date("2026-12-01T12:00:00Z");
   jest.spyOn(Date, "now").mockReturnValue(now.getTime());
   mockImage.findMany.mockResolvedValue([
@@ -79,6 +82,39 @@ test("24시간이 지난 미연결 이미지만 조회하고 사용 중이거나
   }));
   expect(fetchMock).toHaveBeenCalledTimes(1);
   expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining(`/images/v1/${imageId}`), expect.objectContaining({ method: "DELETE" }));
+});
+
+test("비공개를 포함해 포트폴리오 대표·상세·갤러리·동영상에 쓰는 이미지는 삭제하지 않는다", async () => {
+  mockImage.findMany.mockResolvedValue([{ id: "shared", imageId }]);
+  mockFindProject.mockResolvedValue({ id: "private-project" });
+  const fetchMock = jest.spyOn(globalThis, "fetch").mockResolvedValue(response({ success: true }));
+
+  expect(await (await requestCleanup()).json()).toEqual({ ok: true, deleted: 0, failed: 0 });
+  const address = { contains: imageId };
+  expect(mockFindProject).toHaveBeenCalledWith({
+    where: { OR: [
+      { poster: address }, { video: address },
+      { frames: { some: { OR: [{ src: address }, { galleryPoster: address }] } } },
+    ] },
+    select: { id: true },
+  });
+  expect(mockImage.updateMany).not.toHaveBeenCalled();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+test("정리 대상 확보 중에 포트폴리오에 연결되면 삭제 대기를 해제한다", async () => {
+  mockImage.findMany.mockResolvedValue([{ id: "draft", imageId }]);
+  mockFindProject.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: "new-project" });
+  mockImage.updateMany.mockResolvedValue({ count: 1 });
+  const fetchMock = jest.spyOn(globalThis, "fetch").mockResolvedValue(response({ success: true }));
+
+  expect(await (await requestCleanup()).json()).toEqual({ ok: true, deleted: 0, failed: 0 });
+  expect(mockImage.updateMany).toHaveBeenLastCalledWith({
+    where: expect.objectContaining({ id: "draft", cleanupPending: true }),
+    data: { cleanupPending: false },
+  });
+  expect(mockImage.deleteMany).not.toHaveBeenCalled();
+  expect(fetchMock).not.toHaveBeenCalled();
 });
 
 test("Cloudflare 삭제가 실패하면 DB 기록을 남기고 다음 실행에서 다시 삭제한다", async () => {

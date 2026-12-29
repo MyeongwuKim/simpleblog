@@ -2,6 +2,7 @@
 import { mcpConfig, parseAuthorization, pkceChallenge, validVerifier, sealConsent, openConsent, same } from "@/app/lib/server/mcpAuthPrimitives";
 
 const env = {
+  NODE_ENV: "test" as const,
   SIMPLEBLOG_MCP_ENABLED: "true",
   SIMPLEBLOG_MCP_ORIGIN: "https://blog.example.com",
   SIMPLEBLOG_MCP_CLIENT_ID: "chatgpt-simpleblog",
@@ -18,7 +19,7 @@ function params() {
   });
 }
 test("disabled, demo, insecure origin and weak secret fail closed",()=>{
-  expect(mcpConfig({})).toBeNull();
+  expect(mcpConfig({NODE_ENV:"test"})).toBeNull();
   expect(mcpConfig({...env,NEXT_PUBLIC_DEMO:"true"})).toBeNull();
   expect(mcpConfig({...env,SIMPLEBLOG_MCP_CLIENT_SECRET:"weak"})).toBeNull();
   expect(mcpConfig({...env,SIMPLEBLOG_MCP_ORIGIN:"http://blog.example.com"})).toBeNull();

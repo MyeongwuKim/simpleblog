@@ -9,17 +9,31 @@ const unattached = {
   OR: [{ postId: null }, { postId: { isSet: false } }],
 } satisfies Prisma.ImageWhereInput;
 
-/** 이전 저장 방식에서 연결 정보만 끊긴 이미지도 게시글·프로필·컬렉션에서 사용 중이면 보호한다. */
+/** postId가 없어도 게시글·프로필·컬렉션이나 비공개를 포함한 포트폴리오에서 사용 중이면 보호한다. */
 async function isImageReferenced(imageId: string) {
-  const [post, profile, collection] = await Promise.all([
+  // 포트폴리오는 변형 이름을 포함한 전체 URL을 저장하므로 이미지 ID로 확인한다.
+  const address = { contains: imageId };
+  const [post, profile, collection, project] = await Promise.all([
     db.post.findFirst({
       where: { OR: [{ thumbnail: imageId }, { content: { contains: imageId } }] },
       select: { id: true },
     }),
     db.profile.findFirst({ where: { profileImg: imageId }, select: { id: true } }),
     db.collection.findFirst({ where: { thumbnail: imageId }, select: { id: true } }),
+    db.portfolioProjectRecord.findFirst({
+      where: { OR: [
+        { poster: address }, { video: address },
+        { frames: { some: { OR: [{ src: address }, { galleryPoster: address }] } } },
+      ] },
+      select: { id: true },
+    }),
   ]);
-  return Boolean(post || profile || collection);
+  return Boolean(post || profile || collection || project);
+}
+
+/** 삭제 대기 중에 연결된 이미지는 다음 저장에서도 사용할 수 있도록 대기를 해제한다. */
+async function releaseClaim(id: string) {
+  await db.image.updateMany({ where: { id, cleanupPending: true }, data: { cleanupPending: false } });
 }
 
 /** 오래된 미연결 이미지를 삭제 대상으로 확보한다. Cloudflare 삭제 확인 후 DB 기록을 제거한다. */
@@ -30,14 +44,17 @@ async function cleanup() {
   };
   const orphans = await db.image.findMany({
     where: expiredOrphan,
-    select: { id: true, imageId: true },
+    select: { id: true, imageId: true, cleanupPending: true },
   });
   let deleted = 0;
   let failed = 0;
 
   for (const orphan of orphans) {
     try {
-      if (await isImageReferenced(orphan.imageId)) continue;
+      if (await isImageReferenced(orphan.imageId)) {
+        if (orphan.cleanupPending) await releaseClaim(orphan.id);
+        continue;
+      }
 
       // 조회 후 글 저장이 먼저 끝났다면 postId가 바뀌므로 삭제 대상을 확보할 수 없다.
       const claimed = await db.image.updateMany({
@@ -46,7 +63,12 @@ async function cleanup() {
       });
       if (!claimed.count) continue;
 
-      if (!process.env.NEXT_PUBLIC_DEMO) await deleteCloudflareImage(orphan.imageId);
+      // 포트폴리오 저장은 postId를 변경하지 않으므로 확보 직전 연결된 이미지도 다시 확인한다.
+      if (await isImageReferenced(orphan.imageId)) {
+        await releaseClaim(orphan.id);
+        continue;
+      }
+      if (process.env.NEXT_PUBLIC_DEMO !== "true") await deleteCloudflareImage(orphan.imageId);
       const removed = await db.image.deleteMany({
         where: { ...unattached, id: orphan.id, cleanupPending: true },
       });

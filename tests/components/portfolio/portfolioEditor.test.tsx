@@ -46,7 +46,7 @@ test("주요 기능과 문제 해결은 개별 추가 버튼으로 생성하고 
 });
 
 test("기존 혼합 데이터를 각 섹션에서 수정한 뒤 원래 유형과 함께 저장한다", async () => {
-  const project = { id: "demo", name: "테스트", kind: "web" as const, description: "소개", stack: [], href: "", isPublished: true, isCompleted: true, media: { poster: "/portfolio/simpleblog/posts.webp", frames: [] }, highlights: [
+  const project = { id: "demo", updatedAt: "2026-12-24T00:00:00.000Z", name: "테스트", kind: "web" as const, description: "소개", stack: [], href: "", isPublished: true, isCompleted: true, media: { poster: "/portfolio/simpleblog/posts.webp", frames: [] }, highlights: [
     { type: "problem" as const, title: "문제", description: "발생", solution: "해결" },
     { title: "기존 기능", description: "설명" },
   ] };
@@ -64,6 +64,7 @@ test("기존 혼합 데이터를 각 섹션에서 수정한 뒤 원래 유형과
     fireEvent.click(screen.getByRole("button", { name: "수정 저장" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     const body = JSON.parse(fetchMock.mock.calls[0][1]?.body as string);
+    expect(body.expectedUpdatedAt).toBe(project.updatedAt);
     expect(body.project).toMatchObject({ isCompleted: false, isPublished: true });
     expect(body.project.highlights).toEqual([{ ...project.highlights[0], solution: "수정된 해결" }, { ...project.highlights[1], title: "수정된 기능" }]);
   } finally { fetchMock.mockRestore(); }
