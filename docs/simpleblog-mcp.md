@@ -32,6 +32,25 @@
 
 기존 CF_ACCOUNT, CF_TOKEN과 CRON_SECRET 설정을 사용합니다. 업로드 시 Image에 기록하며, 프로젝트 저장 실패·교체·삭제 후에는 기존 /api/cleanup에서 **업로드한 지 24시간 이상**이고 참조가 없는 파일만 정리합니다. 이전에 추적되지 않은 파일은 자동 삭제하지 않습니다.
 
+#### 첨부 파일 전달 오류 확인
+
+ChatGPT가 최상위 `file` 인수에 `download_url`과 `file_id`를 함께 전달해야 합니다. 서버는 ChatGPT의 로컬 경로를 열거나 파일 ID를 단독으로 다운로드 주소로 변환할 수 없습니다. 아래 오류는 Cloudflare로 전송하기 전에 발생합니다.
+
+| 오류 코드 | 확인할 내용 |
+| --- | --- |
+| ATTACHMENT_UNRESOLVED | 경로·ID만 전달되었거나 파일 참조가 불완전합니다. 연결의 도구 목록을 새로고침하고 원본 파일을 다시 첨부하세요. |
+| ATTACHMENT_URL_INVALID | HTTPS 주소, 인증 정보나 별도 포트가 포함되었는지 확인하세요. |
+| ATTACHMENT_HOST_BLOCKED | 다운로드 호스트 또는 경로가 허용 범위 밖입니다. 확인이 필요하면 호스트명만 공유하세요. |
+| ATTACHMENT_FETCH_FAILED | 연결 실패, 리디렉션 또는 다운로드 응답 오류입니다. 403 등 응답 상태가 있으면 함께 확인하세요. |
+
+Vercel Runtime Logs에서 `/mcp` 요청을 선택하고 `[mcp.portfolio.attachment]`를 검색합니다. 권한과 프로젝트 검사를 통과하면 파일 주소 검증 직전에 한 번 기록됩니다. 예를 들어 다음 로그는 두 필드가 문자열로 전달됐지만 HTTP(S) 호스트를 확인할 수 없었다는 뜻입니다.
+
+```json
+{"file":{"download_url":"string","file_id":"string"},"hostname":null}
+```
+
+알 수 없는 필드는 이름과 값 대신 `unknownFields` 개수만 표시합니다. 서명된 URL, 쿼리 문자열, 파일 ID, 토큰은 진단 자료에 포함하지 마세요.
+
 ### 게시글 관리
 
 수정과 발행에는 get_post의 updatedAt이 필요합니다. 최신 버전이 아닌 경우 실패하여 덮어쓰기를 방지합니다. 새로운 글은 항상 임시글이고 삭제 도구는 제공하지 않습니다.

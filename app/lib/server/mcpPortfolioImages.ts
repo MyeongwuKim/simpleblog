@@ -5,21 +5,73 @@ import { detectImageType, uploadPortfolioImage } from "./portfolioUpload";
 
 type Media = Pick<PortfolioProjectRecord, "poster" | "frames">;
 
-/** ChatGPT 임시 링크에서만 읽는다. 리디렉션은 따르지 않고 길이 헤더가 없어도 수신량을 제한한다. */
-async function downloadImage(value: unknown) {
+const fileFields = ["download_url", "file_id", "file_name", "mime_type"];
+
+/** 첨부 값은 출력하지 않고 null과 배열도 일반 객체와 구분한다. */
+function fieldType(value: unknown) {
+  return value === null ? "null" : Array.isArray(value) ? "array" : typeof value;
+}
+
+/** 권한과 프로젝트 검사를 통과한 요청의 파일 구조만 남긴다. 임의 필드명도 민감할 수 있어 개수로 대체한다. */
+function logAttachment(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    console.info("[mcp.portfolio.attachment]", { file: fieldType(value), hostname: null });
+    return;
+  }
+  const input = object(value);
+  const keys = Object.keys(input);
+  const fields = keys.filter(key => fileFields.includes(key));
+  const file = Object.fromEntries(fields.map(key => [key, fieldType(input[key])]));
+  const unknownFields = keys.length - fields.length;
+  const raw = input.download_url;
+  // 파일 ID도 URI 형식일 수 있으므로 HTTP(S) 주소에서만 호스트를 추출한다.
+  const host = typeof raw === "string" && raw.length <= 16384 && /^https?:\/\//i.test(raw) && URL.canParse(raw)
+    ? new URL(raw).hostname : null;
+  // 호스트 자리에 파일 ID나 임의 문자열을 넣은 요청은 로그에서 제외한다.
+  const hostname = host && host.includes(".") && host.length <= 253 && /^[a-z0-9.-]+$/i.test(host) &&
+    !(typeof input.file_id === "string" && host.split(".").includes(input.file_id.toLowerCase())) ? host : null;
+  console.info("[mcp.portfolio.attachment]", {
+    file: unknownFields ? { ...file, unknownFields } : file, hostname,
+  });
+}
+
+/** 경로나 파일 ID만으로는 원격 서버가 첨부 파일에 접근할 수 없다. */
+function unresolvedAttachment(): never {
+  return fail("[ATTACHMENT_UNRESOLVED] ChatGPT가 첨부 파일의 임시 다운로드 URL과 ID를 전달하지 않았습니다. 경로나 ID로 재시도하지 말고 SimpleBlog 도구를 새로고침한 뒤 이미지를 다시 첨부해주세요.");
+}
+
+/** 파일 선택과 URL 검증 실패를 구분한다. 서명된 경로, 쿼리, 파일 ID는 오류에 포함하지 않는다. */
+function attachmentUrl(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return unresolvedAttachment();
   const file = object(value);
-  validateKeys(file, ["download_url", "file_id", "file_name", "mime_type"]);
+  validateKeys(file, fileFields);
+  const raw = file.download_url;
+  if (typeof file.file_id !== "string" || !file.file_id.trim() || typeof raw !== "string" ||
+      !/^https?:\/\//i.test(raw) || raw === file.file_id) return unresolvedAttachment();
   str(file.file_id, "파일 ID", 512);
   if (file.file_name !== undefined) str(file.file_name, "파일 이름", 512);
-  const raw = str(file.download_url, "파일 주소", 16384);
+  str(raw, "파일 주소", 16384);
   const url = URL.canParse(raw) ? new URL(raw) : null;
-  if (!url || url.protocol !== "https:" || url.username || url.password || url.port ||
-      !(url.hostname === "files.openai.com" || url.hostname.endsWith(".oaiusercontent.com") ||
-        (url.hostname === "chatgpt.com" && url.pathname === "/backend-api/estuary/content"))) {
-    return fail("ChatGPT에 첨부한 이미지 파일만 사용할 수 있습니다.");
+  if (!url || url.protocol !== "https:" || url.username || url.password || url.port) {
+    return fail("[ATTACHMENT_URL_INVALID] 첨부 파일의 안전한 HTTPS 다운로드 주소가 필요합니다.");
   }
-  const response = await fetch(url, { redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15000) });
-  if (response.status !== 200 || !response.body) return fail("첨부 이미지를 다시 전달해주세요.");
+  if (!(url.hostname === "files.openai.com" || url.hostname.endsWith(".oaiusercontent.com") ||
+        (url.hostname === "chatgpt.com" && url.pathname === "/backend-api/estuary/content"))) {
+    return fail("[ATTACHMENT_HOST_BLOCKED] 허용되지 않은 첨부 파일 다운로드 호스트 또는 경로입니다. 전체 링크 대신 호스트명만 관리자에게 알려주세요.");
+  }
+  return { url, mimeType: file.mime_type };
+}
+
+/** ChatGPT 임시 링크에서만 읽는다. 리디렉션은 따르지 않고 길이 헤더가 없어도 수신량을 제한한다. */
+async function downloadImage(value: unknown) {
+  logAttachment(value);
+  const { url, mimeType } = attachmentUrl(value);
+  const response = await fetch(url, { redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15000) })
+    .catch(() => fail("[ATTACHMENT_FETCH_FAILED] 첨부 파일 다운로드에 실패했습니다. 연결 상태를 확인하고 다시 첨부해주세요."));
+  if (response.status !== 200 || !response.body) {
+    await response.body?.cancel().catch(() => {});
+    return fail(`[ATTACHMENT_FETCH_FAILED] 첨부 파일 다운로드 응답을 확인해주세요(HTTP ${response.status}). 링크가 만료되었다면 이미지를 다시 첨부해주세요.`);
+  }
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -38,7 +90,7 @@ async function downloadImage(value: unknown) {
   const data = Buffer.concat(chunks);
   const type = detectImageType(data);
   const header = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
-  if (!type || [file.mime_type, header].some(mime => mime !== undefined && mime !== "application/octet-stream" && mime !== type)) {
+  if (!type || [mimeType, header].some(mime => mime !== undefined && mime !== "application/octet-stream" && mime !== type)) {
     return fail("파일 형식이 일치하는 JPG, PNG, WebP 이미지를 첨부해주세요.");
   }
   return new File([data], "portfolio." + type.slice(6), { type });
